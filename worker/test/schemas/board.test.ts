@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AddItemBody, PatchBoardItemBody } from '../../src/schemas/board';
+import {
+  AddItemBody,
+  ImageRotationSchema,
+  PatchBoardItemBody,
+  PatchProductItemBody,
+} from '../../src/schemas/board';
 
 describe('PatchBoardItemBody', () => {
   it('accepts ordinary numeric coordinates', () => {
@@ -68,5 +73,45 @@ describe('AddItemBody.sourceUrl', () => {
         sourceUrl: 'https://lemaire.fr/products/x',
       }),
     ).not.toThrow();
+  });
+});
+
+describe('PatchProductItemBody', () => {
+  it('accepts partial overrides, null clears, and uppercases currency', () => {
+    const parsed = PatchProductItemBody.parse({
+      price: 49.5,
+      currency: 'eur',
+      brand: null,
+      reset: ['title'],
+    });
+    expect(parsed).toEqual({
+      price: 49.5,
+      currency: 'EUR',
+      brand: null,
+      reset: ['title'],
+    });
+  });
+
+  it('rejects negative or non-finite price', () => {
+    expect(() => PatchProductItemBody.parse({ price: -1 })).toThrow();
+    expect(() => PatchProductItemBody.parse({ price: NaN })).toThrow();
+    expect(() => PatchProductItemBody.parse({ price: Infinity })).toThrow();
+  });
+
+  it('rejects malformed currency codes', () => {
+    expect(() => PatchProductItemBody.parse({ currency: 'US' })).toThrow();
+    expect(() => PatchProductItemBody.parse({ currency: 'USDD' })).toThrow();
+    expect(() => PatchProductItemBody.parse({ currency: '123' })).toThrow();
+  });
+});
+
+describe('ImageRotationSchema', () => {
+  it('accepts quarter turns only', () => {
+    for (const deg of [0, 90, 180, 270]) {
+      expect(ImageRotationSchema.parse(deg)).toBe(deg);
+    }
+    for (const bad of [-90, 45, 360, 90.5]) {
+      expect(() => ImageRotationSchema.parse(bad)).toThrow();
+    }
   });
 });

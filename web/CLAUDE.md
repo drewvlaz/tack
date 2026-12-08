@@ -20,9 +20,9 @@ src/
 │   ├── SidePanel/
 │   │   ├── SidePanel.tsx    Right rail: details for the selected item
 │   │   ├── TopBar.tsx       Close + re-parse buttons
-│   │   ├── Hero.tsx         Hero image + thumbnail strip
+│   │   ├── Hero.tsx         Hero image + thumbnail strip + cover/rotation controls
 │   │   ├── ImageLightbox.tsx  Full-bleed image overlay
-│   │   ├── Details.tsx      Title/brand/price/description/metadata
+│   │   ├── Details.tsx      Title/brand/price/description/metadata + sticky override editor
 │   │   └── RemoveButton.tsx Delete-with-confirm
 │   └── shared/
 │       ├── ConfirmDialog.tsx

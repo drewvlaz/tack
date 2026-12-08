@@ -28,9 +28,17 @@ export default function SidePanel({ item, boardId, onClose }: SidePanelProps) {
   const images = item.images
     .map((img) => {
       const url = resolveImageUrl(img.url);
-      return url ? { id: img.id, url } : null;
+      return url ? { id: img.id, url, rotation: img.rotation } : null;
     })
-    .filter((x): x is { id: string; url: string } => x !== null);
+    .filter(
+      (
+        x,
+      ): x is {
+        id: string;
+        url: string;
+        rotation: ProductBoardItem['images'][number]['rotation'];
+      } => x !== null,
+    );
 
   return (
     <Rail
@@ -51,7 +59,7 @@ export default function SidePanel({ item, boardId, onClose }: SidePanelProps) {
           id={item.id}
           boardId={boardId}
         />
-        <Details item={item} />
+        <Details item={item} boardId={boardId} canEdit={canEdit} />
         <div className="border-border border-t">
           <TagEditor boardId={boardId} itemId={item.id} tags={item.tags} />
         </div>

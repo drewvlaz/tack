@@ -11,9 +11,10 @@ export function toBoardItemWire(row: BoardItemRow): BoardItem {
   }
   return {
     ...row,
-    images: row.images.map(({ id, image }) => ({
+    images: row.images.map(({ id, image, rotation }) => ({
       id,
       url: imageDisplayUrl(image),
+      rotation,
     })),
   };
 }

@@ -6,9 +6,11 @@ import {
   AddTextItemBody,
   CreateBoardBody,
   DeleteItemsManyBody,
+  ImageRotationSchema,
   InviteRoleSchema,
   PatchBoardItemBody,
   PatchItemsManyBody,
+  PatchProductItemBody,
   PatchTextItemBody,
   RenameBoardBody,
   TagsMutationBody,
@@ -28,10 +30,12 @@ import {
   listTrashedBoardItems,
   patchBoardItem,
   patchBoardItems,
+  patchProductItem,
   patchTextItem,
   purgeBoardItem,
   reparseItem,
   restoreBoardItem,
+  setImageRotation,
   setPrimaryImage,
 } from '../../services/boardItems';
 import {
@@ -239,6 +243,33 @@ export const boardsRouter = router({
         setPrimaryImage(tx, input.id, input.imageId),
       ),
     ),
+
+  setImageRotation: protectedProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        imageId: z.string(),
+        rotation: ImageRotationSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await withTransaction(ctx.db, ctx.images, { userId: ctx.userId }, (tx) =>
+        setImageRotation(tx, input.id, input.imageId, input.rotation),
+      );
+      return { ok: true as const };
+    }),
+
+  patchProductItem: protectedProcedure
+    .input(z.object({ id: z.string(), patch: PatchProductItemBody }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await withTransaction(
+        ctx.db,
+        ctx.images,
+        { userId: ctx.userId },
+        async (tx) => patchProductItem(tx, input.id, input.patch),
+      );
+      return toBoardItemWire(row);
+    }),
 
   // ---------- tags ----------
 

@@ -99,6 +99,13 @@
       "when": 1782843498138,
       "tag": "0013_board_item_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796700127626,
+      "tag": "0014_item_overrides_and_image_rotation",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,7 @@ function makeBoardItem(overrides: Partial<BoardItem> = {}): BoardItem {
     description: 'A shirt.',
     price: 100,
     currency: 'USD',
+    overriddenFields: [],
     details: [],
     images: [],
     x: 10,

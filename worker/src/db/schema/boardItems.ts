@@ -11,6 +11,14 @@ import { users } from './users';
 
 export type ItemDetail = { label: string; value: string };
 
+export type ItemOverrides = {
+  title?: string | null;
+  brand?: string | null;
+  description?: string | null;
+  price?: number | null;
+  currency?: string;
+};
+
 // The unit on a board. After folding `items` away in migration 0009, the
 // placement IS the item — there's no separate "canonical product" record.
 // Access follows board membership: editors can read, mutate, reparse, and
@@ -41,6 +49,10 @@ export const boardItems = sqliteTable(
     price: real('price'),
     currency: text('currency').notNull().default('USD'),
     details: text('details', { mode: 'json' }).$type<ItemDetail[]>(),
+
+    // User-authored overrides layered over the parsed columns on read; reparse
+    // updates the parsed columns underneath without clobbering these.
+    overrides: text('overrides', { mode: 'json' }).$type<ItemOverrides>(),
 
     // FK soft-pointer to board_item_images.id — not a real FK constraint
     // because the image and the placement reference each other (chicken-

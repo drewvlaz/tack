@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import type { HydratedPlacement } from '../db/repos/placements';
-import { P } from '../db/schema';
+import { type ItemOverrides, P } from '../db/schema';
 import type { ServiceCtx, Tx } from '../db/tx';
 import { genId } from '../lib/id';
 import { mapLimit } from '../lib/mapLimit';
@@ -9,8 +9,11 @@ import {
   type AddItemInput,
   type AddTextItemInput,
   type BoardItemRow,
+  type ImageRotation,
+  type OverridableField,
   type PatchBoardItemInput,
   type PatchItemsManyInput,
+  type PatchProductItemInput,
   type PatchTextItemInput,
   type TextAlign,
 } from '../schemas/board';
@@ -25,10 +28,35 @@ const DEFAULT_TEXT_WIDTH = 240;
 const DEFAULT_TEXT_HEIGHT = 80;
 const IMAGE_FETCH_CONCURRENCY = 4;
 
+const OVERRIDABLE_FIELDS: readonly OverridableField[] = [
+  'title',
+  'brand',
+  'description',
+  'price',
+  'currency',
+];
+
+function hasOwnOverride(
+  overrides: ItemOverrides | null | undefined,
+  field: OverridableField,
+): boolean {
+  return (
+    overrides != null && Object.prototype.hasOwnProperty.call(overrides, field)
+  );
+}
+
+function normalizeRotation(n: number): ImageRotation {
+  const mod = ((n % 360) + 360) % 360;
+  if (mod === 90 || mod === 180 || mod === 270) {
+    return mod;
+  }
+  return 0;
+}
+
 // ---------- reads ----------
 
 async function hydrateTags(
-  ctx: ServiceCtx,
+  ctx: Pick<ServiceCtx, 'boardItemTags'>,
   placementIds: string[],
 ): Promise<Map<string, string[]>> {
   if (placementIds.length === 0) {
@@ -111,19 +139,35 @@ function toBoardItemRow(
     };
   }
   const sorted = sortImagesPrimaryFirst(images, placement.primaryImageId);
+  const overrides = placement.overrides;
+  const overriddenFields = OVERRIDABLE_FIELDS.filter((f) =>
+    hasOwnOverride(overrides, f),
+  );
   return {
     ...placementBase,
     kind: 'product',
-    title: placement.title,
-    brand: placement.brand,
-    description: placement.description,
-    price: placement.price,
-    currency: placement.currency,
+    title: hasOwnOverride(overrides, 'title')
+      ? (overrides?.title ?? null)
+      : placement.title,
+    brand: hasOwnOverride(overrides, 'brand')
+      ? (overrides?.brand ?? null)
+      : placement.brand,
+    description: hasOwnOverride(overrides, 'description')
+      ? (overrides?.description ?? null)
+      : placement.description,
+    price: hasOwnOverride(overrides, 'price')
+      ? (overrides?.price ?? null)
+      : placement.price,
+    currency: hasOwnOverride(overrides, 'currency')
+      ? (overrides?.currency ?? placement.currency)
+      : placement.currency,
+    overriddenFields,
     details: placement.details ?? [],
     sourceUrl: placement.sourceUrl,
     images: sorted.map((img) => ({
       id: img.id,
       image: fromR2Key(img.r2Key, img.sourceUrl ?? ''),
+      rotation: normalizeRotation(img.rotation),
     })),
   };
 }
@@ -240,8 +284,13 @@ export async function addBoardItem(
     description: input.description,
     price: input.price,
     currency: input.currency ?? 'USD',
+    overriddenFields: [],
     details: input.details,
-    images: input.images.map((img, i) => ({ id: imageIds[i], image: img })),
+    images: input.images.map((img, i) => ({
+      id: imageIds[i],
+      image: img,
+      rotation: 0 as const,
+    })),
     sourceUrl: input.sourceUrl,
     addedAt: now,
     addedBy: tx.scope.userId,
@@ -457,6 +506,92 @@ export async function setPrimaryImage(
   });
 }
 
+export async function setImageRotation(
+  tx: Tx,
+  placementId: string,
+  imageId: string,
+  rotation: ImageRotation,
+): Promise<void> {
+  const placement = await tx.placements.byIdOrThrow(placementId);
+  await tx.boards.require(placement.boardId, P.BoardEdit);
+  const owned = await tx.boardItemImages.findByBoardItemAndId(
+    placementId,
+    imageId,
+  );
+  if (!owned) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `Image ${imageId} does not belong to ${placementId}`,
+    });
+  }
+  const now = nowSec();
+  tx.boardItemImages.stageUpdateRotation(placementId, imageId, rotation, now);
+  tx.placements.stageUpdate(placementId, { updatedAt: now });
+}
+
+function cleanOptionalText(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export async function patchProductItem(
+  tx: Tx,
+  id: string,
+  patch: PatchProductItemInput,
+): Promise<BoardItemRow> {
+  const placement = await tx.placements.byIdOrThrow(id);
+  await tx.boards.require(placement.boardId, P.BoardEdit);
+  if (placement.kind === 'text') {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Not a product item',
+    });
+  }
+
+  const nextOverrides: ItemOverrides = { ...(placement.overrides ?? {}) };
+  for (const field of patch.reset ?? []) {
+    delete nextOverrides[field];
+  }
+  if (patch.title !== undefined) {
+    nextOverrides.title = cleanOptionalText(patch.title);
+  }
+  if (patch.brand !== undefined) {
+    nextOverrides.brand = cleanOptionalText(patch.brand);
+  }
+  if (patch.description !== undefined) {
+    nextOverrides.description = cleanOptionalText(patch.description);
+  }
+  if (patch.price !== undefined) {
+    nextOverrides.price = patch.price;
+  }
+  if (patch.currency !== undefined) {
+    nextOverrides.currency = patch.currency;
+  }
+
+  const overrides =
+    Object.keys(nextOverrides).length > 0 ? nextOverrides : null;
+  const now = nowSec();
+
+  // Read images + tags before staging; neither changes in this Tx.
+  const [images, tagsMap] = await Promise.all([
+    tx.boardItemImages.listForBoardItem(id),
+    hydrateTags(tx, [id]),
+  ]);
+
+  tx.placements.stageUpdate(id, {
+    overrides,
+    updatedAt: now,
+  });
+
+  return toBoardItemRow(
+    { placement: { ...placement, overrides, updatedAt: now }, images },
+    tagsMap.get(id) ?? [],
+  );
+}
+
 export type ReparseResult = {
   id: string;
   updated: {
@@ -505,12 +640,24 @@ export async function reparseItem(
   const { meta } = await fetchAndParseMeta(placement.sourceUrl, anthropicKey);
 
   const nextDetails = meta.details.length > 0 ? meta.details : null;
+  const overrides = placement.overrides;
   const updated = {
-    title: meta.title !== null && meta.title !== placement.title,
-    brand: meta.brand !== null && meta.brand !== placement.brand,
+    title:
+      !hasOwnOverride(overrides, 'title') &&
+      meta.title !== null &&
+      meta.title !== placement.title,
+    brand:
+      !hasOwnOverride(overrides, 'brand') &&
+      meta.brand !== null &&
+      meta.brand !== placement.brand,
     description:
-      meta.description !== null && meta.description !== placement.description,
-    price: meta.price !== null && meta.price !== placement.price,
+      !hasOwnOverride(overrides, 'description') &&
+      meta.description !== null &&
+      meta.description !== placement.description,
+    price:
+      !hasOwnOverride(overrides, 'price') &&
+      meta.price !== null &&
+      meta.price !== placement.price,
     details:
       meta.details.length > 0 && !detailsEqual(nextDetails, placement.details),
   };
@@ -555,7 +702,8 @@ export async function reparseItem(
   ).filter((s) => s !== null);
   const newIds = stored.map(() => genId());
 
-  // Preserve primary across reparse when the same source URL is still present.
+  // Preserve primary and per-image rotation across reparse when the same
+  // source URL is still present.
   const prevPrimary = placement.primaryImageId
     ? existing.find((img) => img.id === placement.primaryImageId)
     : null;
@@ -563,6 +711,12 @@ export async function reparseItem(
     ? (newIds[stored.findIndex((s) => s.sourceUrl === prevPrimary.sourceUrl)] ??
       null)
     : null;
+  const rotationBySource = new Map<string, number>();
+  for (const img of existing) {
+    if (img.sourceUrl && img.rotation) {
+      rotationBySource.set(img.sourceUrl, img.rotation);
+    }
+  }
 
   tx.placements.stageUpdate(placementId, {
     ...baseUpdate,
@@ -576,6 +730,7 @@ export async function reparseItem(
       r2Key: toR2Key(s),
       sourceUrl: s.sourceUrl,
       displayOrder: i,
+      rotation: rotationBySource.get(s.sourceUrl) ?? 0,
       createdAt: now,
       updatedAt: now,
     })),

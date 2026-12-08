@@ -17,9 +17,8 @@ src/
 │   └── parser.ts        parseUrl + parseFromHtml procedures (shared rate-limit + error-mapping helpers)
 ├── services/            All real logic. Mutations take `tx: Tx`, reads take `db`.
 │   ├── boards.ts        listBoards, createBoard, deleteBoard, renameBoard
-│   ├── boardItems.ts    listBoardItems, addBoardItem, patchBoardItem, patchBoardItems, deleteBoardItem, deleteBoardItems, restoreBoardItem, purgeBoardItem, emptyBoardTrash, stagePurge
+│   ├── boardItems.ts    listBoardItems, addBoardItem, patchBoardItem, patchBoardItems, patchProductItem, setPrimaryImage, setImageRotation, reparseItem, deleteBoardItem, deleteBoardItems, restoreBoardItem, purgeBoardItem, emptyBoardTrash, stagePurge
 │   ├── boardItemTags.ts addTags, removeTags, listBoardTags (bulk, normalized to lowercase)
-│   ├── items.ts         setPrimaryImage, reparseItem
 │   ├── images.ts        storeImage, deleteStoredImage, loadImage, content-type clamp
 │   ├── gc.ts            sweepOrphanR2Blobs (called from the scheduled handler)
 │   └── parser/

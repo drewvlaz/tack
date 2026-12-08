@@ -302,6 +302,7 @@ function RealCanvasCard({
       id={id}
       title={item.title ?? ''}
       imageUrl={resolveImageUrl(item.images[0]?.url) ?? ''}
+      imageRotation={item.images[0]?.rotation ?? 0}
       initialX={item.x}
       initialY={item.y}
       width={item.width}

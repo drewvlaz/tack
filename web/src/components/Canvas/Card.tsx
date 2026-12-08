@@ -1,5 +1,6 @@
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 import { forwardRef, useCallback, useMemo, useRef } from 'react';
+import type { ImageRotation } from '../../api/items';
 import { spring } from '../../config';
 import { useCardGesture } from '../../hooks/interaction/useCardGesture';
 import { useCardResize } from '../../hooks/interaction/useCardResize';
@@ -10,6 +11,7 @@ type CardProps = {
   id: string;
   title: string;
   imageUrl: string;
+  imageRotation?: ImageRotation;
   initialX?: number;
   initialY?: number;
   width: number;
@@ -49,6 +51,7 @@ export default function Card({
   id,
   title,
   imageUrl,
+  imageRotation = 0,
   initialX,
   initialY,
   width,
@@ -142,6 +145,8 @@ export default function Card({
     );
   }
 
+  const isQuarterTurn = imageRotation === 90 || imageRotation === 270;
+
   return (
     <motion.div
       ref={setOuterRef}
@@ -172,28 +177,42 @@ export default function Card({
           : 'cursor-pointer'
       } ${isSelected ? 'ring-2 ring-fg/70 ring-offset-2 ring-offset-bg' : ''}`}
     >
-      {status !== 'loaded' && (
-        <motion.div
-          style={{ height: springH }}
-          className="bg-surface-muted absolute top-0 left-0 block w-full rounded-2xl"
-          animate={{ opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      )}
-      {status !== 'idle' && imageUrl && (
-        <motion.img
-          src={imageUrl}
-          alt={title}
-          width={width}
-          height={height}
-          style={{ height: springH, opacity: status === 'loaded' ? 1 : 0 }}
-          className="block w-full rounded-2xl object-cover transition-opacity duration-200"
-          draggable={false}
-          decoding="async"
-          fetchPriority={initiallyVisible ? 'high' : 'auto'}
-          onLoad={markLoaded}
-        />
-      )}
+      {/* Inner clip wrapper keeps rotated images bounded to rounded-2xl without
+          clipping the corner ResizeHandles that protrude outside the card. */}
+      <motion.div
+        style={{ height: springH }}
+        className="relative w-full overflow-hidden rounded-2xl"
+      >
+        {status !== 'loaded' && (
+          <motion.div
+            className="bg-surface-muted absolute inset-0"
+            animate={{ opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        )}
+        {status !== 'idle' && imageUrl && (
+          <motion.img
+            src={imageUrl}
+            alt={title}
+            width={width}
+            height={height}
+            style={{
+              width: isQuarterTurn ? springH : springW,
+              height: isQuarterTurn ? springW : springH,
+              maxWidth: 'none',
+              x: '-50%',
+              y: '-50%',
+              rotate: imageRotation,
+              opacity: status === 'loaded' ? 1 : 0,
+            }}
+            className="absolute top-1/2 left-1/2 block object-cover transition-opacity duration-200"
+            draggable={false}
+            decoding="async"
+            fetchPriority={initiallyVisible ? 'high' : 'auto'}
+            onLoad={markLoaded}
+          />
+        )}
+      </motion.div>
       {interactionsEnabled && (
         <>
           <ResizeHandle ref={nwRef} corner="nw" />

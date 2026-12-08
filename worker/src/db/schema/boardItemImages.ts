@@ -16,6 +16,8 @@ export const boardItemImages = sqliteTable(
     r2Key: text('r2_key').notNull(),
     sourceUrl: text('source_url'),
     displayOrder: integer('display_order').notNull().default(0),
+    // Quarter-turn clockwise display rotation in degrees (0 | 90 | 180 | 270).
+    rotation: integer('rotation').notNull().default(0),
   },
   (t) => [index('board_item_images_board_item_id_idx').on(t.boardItemId)],
 );

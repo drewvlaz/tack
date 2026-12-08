@@ -198,8 +198,8 @@ pnpm deploy:pages:production # build SPA against prod API, deploy to branch `pro
 Defined in `worker/src/db/schema/`. Tables:
 
 - `boards` — board metadata.
-- `board_items` — placement on a board (x, y, width, height, z_index) AND the product metadata (title, brand, description, price, source URL). After fold 0009 there is no separate canonical `items` table — the placement IS the item. `kind` discriminates product/text variants.
-- `board_item_images` — N images per placement, ordered by `display_order`. `r2_key` points into R2.
+- `board_items` — placement on a board (x, y, width, height, z_index) AND the product metadata (title, brand, description, price, source URL) plus a nullable `overrides` JSON column for sticky user edits (layered on read, preserved across reparse). After fold 0009 there is no separate canonical `items` table — the placement IS the item. `kind` discriminates product/text variants.
+- `board_item_images` — N images per placement, ordered by `display_order`, with per-image `rotation` (0/90/180/270°). `r2_key` points into R2.
 - `board_item_tags` — `(board_item_id, name)` composite PK, free-form lowercased strings. No tag entity — a tag exists iff a row references its name. Access flows transitively through the placement's board.
 - `users`, `sessions` — auth.
 - `board_members`, `board_invites` — collab membership + invites.

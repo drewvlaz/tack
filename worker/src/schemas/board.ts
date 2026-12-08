@@ -32,6 +32,23 @@ export type RenameBoardInput = z.infer<typeof RenameBoardBody>;
 export const TextAlignSchema = z.enum(['left', 'center', 'right']);
 export type TextAlign = z.infer<typeof TextAlignSchema>;
 
+export const ImageRotationSchema = z.union([
+  z.literal(0),
+  z.literal(90),
+  z.literal(180),
+  z.literal(270),
+]);
+export type ImageRotation = z.infer<typeof ImageRotationSchema>;
+
+export const OverridableFieldSchema = z.enum([
+  'title',
+  'brand',
+  'description',
+  'price',
+  'currency',
+]);
+export type OverridableField = z.infer<typeof OverridableFieldSchema>;
+
 // Placement-level fields — shared by every `kind`. After fold 0009 the
 // placement IS the item; `id` is the only identity. `addedBy` is informational
 // attribution (nullable if the contributor's account was deleted).
@@ -48,7 +65,9 @@ const PlacementFields = z.object({
   tags: z.array(z.string()),
 });
 
-// Product variant — all the URL-parse metadata.
+// Product variant — all the URL-parse metadata (resolved with any user
+// overrides layered on top; `overriddenFields` lists which keys came from
+// overrides rather than the last parse).
 const ProductFields = z.object({
   kind: z.literal('product'),
   title: z.string().nullable(),
@@ -56,6 +75,7 @@ const ProductFields = z.object({
   description: z.string().nullable(),
   price: z.number().nullable(),
   currency: z.string(),
+  overriddenFields: z.array(OverridableFieldSchema),
   details: z.array(ItemDetailSchema),
   sourceUrl: z.string(),
 });
@@ -75,6 +95,7 @@ const TextFields = z.object({
 export const BoardItemRowImageSchema = z.object({
   id: z.string(),
   image: StoredImageSchema,
+  rotation: ImageRotationSchema,
 });
 
 const ProductRow = PlacementFields.merge(ProductFields).extend({
@@ -91,6 +112,7 @@ export const BoardItemRowSchema = z.discriminatedUnion('kind', [
 export const BoardImageSchema = z.object({
   id: z.string(),
   url: z.string(),
+  rotation: ImageRotationSchema,
 });
 
 const ProductWire = PlacementFields.merge(ProductFields).extend({
@@ -165,6 +187,20 @@ export const PatchTextItemBody = TextStyleBody.extend({
   content: z.string().optional(),
 });
 
+export const PatchProductItemBody = z.object({
+  title: z.string().max(300).nullable().optional(),
+  brand: z.string().max(120).nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  price: z.number().finite().nonnegative().nullable().optional(),
+  currency: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]{3}$/, 'Must be a 3-letter currency code')
+    .transform((s) => s.toUpperCase())
+    .optional(),
+  reset: z.array(OverridableFieldSchema).optional(),
+});
+
 export type BoardItem = z.infer<typeof BoardItemSchema>;
 export type BoardImage = z.infer<typeof BoardImageSchema>;
 export type BoardItemRow = z.infer<typeof BoardItemRowSchema>;
@@ -175,3 +211,4 @@ export type DeleteItemsManyInput = z.infer<typeof DeleteItemsManyBody>;
 export type AddItemInput = z.infer<typeof AddItemBody>;
 export type AddTextItemInput = z.infer<typeof AddTextItemBody>;
 export type PatchTextItemInput = z.infer<typeof PatchTextItemBody>;
+export type PatchProductItemInput = z.infer<typeof PatchProductItemBody>;

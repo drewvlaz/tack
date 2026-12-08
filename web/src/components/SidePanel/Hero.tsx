@@ -1,13 +1,15 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { useState } from 'react';
+import type { ImageRotation } from '../../api/items';
 import { useBoardRole } from '../../hooks/server/useBoards';
+import { useSetImageRotation } from '../../hooks/server/useSetImageRotation';
 import { useSetPrimaryImage } from '../../hooks/server/useSetPrimaryImage';
 import { useHotkey } from '../../hooks/useHotkey';
 import { can, P } from '../../lib/permissions';
 import Pulse from '../shared/Pulse';
 import ImageLightbox from './ImageLightbox';
 
-type HeroImage = { id: string; url: string };
+type HeroImage = { id: string; url: string; rotation: ImageRotation };
 
 type HeroProps = {
   images: HeroImage[];
@@ -25,10 +27,14 @@ export default function Hero({ images, alt, id, boardId }: HeroProps) {
   const [trackedHeroUrl, setTrackedHeroUrl] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const setPrimary = useSetPrimaryImage();
+  const setRotation = useSetImageRotation();
   const canEdit = can(useBoardRole(boardId), P.BoardEdit);
 
   const hero = images[heroIdx] ?? images[0] ?? null;
   const heroUrl = hero?.url ?? null;
+  const rotation: ImageRotation = hero?.rotation ?? 0;
+  const isQuarterTurn = rotation === 90 || rotation === 270;
+  const visualAspect = isQuarterTurn ? 1 / heroAspect : heroAspect;
 
   if (heroUrl !== trackedHeroUrl) {
     setTrackedHeroUrl(heroUrl);
@@ -58,27 +64,56 @@ export default function Hero({ images, alt, id, boardId }: HeroProps) {
     setHeroIdx(0);
   }
 
+  function rotateActive() {
+    if (!hero) {
+      return;
+    }
+    const next = ((hero.rotation + 90) % 360) as ImageRotation;
+    setRotation.mutate({ id, imageId: hero.id, rotation: next, boardId });
+  }
+
   // Arrow keys cycle the hero. Modal scope while the lightbox is open so we
   // beat the panel-level Escape/Delete handlers; panel scope otherwise.
-  useHotkey(['ArrowLeft', 'ArrowRight'], (e) => cycle(e.key === 'ArrowLeft' ? -1 : 1), {
-    scope: lightboxOpen ? 'modal' : 'panel',
-    enabled: canCycle,
-  });
+  useHotkey(
+    ['ArrowLeft', 'ArrowRight'],
+    (e) => cycle(e.key === 'ArrowLeft' ? -1 : 1),
+    {
+      scope: lightboxOpen ? 'modal' : 'panel',
+      enabled: canCycle,
+    },
+  );
 
   const activeIsCover = heroIdx === 0;
+  const showControls = images.length > 0 && (canCycle || canEdit);
 
   return (
     <>
       <div
-        className="bg-surface-muted group/hero relative"
-        style={{ aspectRatio: heroAspect }}
+        className="bg-surface-muted group/hero relative overflow-hidden"
+        style={{ aspectRatio: visualAspect }}
       >
         {heroUrl ? (
           <img
             src={heroUrl}
             alt={alt}
-            className={`w-full cursor-zoom-in object-cover transition-opacity duration-200 ${heroLoaded ? 'opacity-100' : 'opacity-0'}`}
-            style={{ aspectRatio: heroAspect }}
+            className={
+              isQuarterTurn
+                ? `absolute top-1/2 left-1/2 block cursor-zoom-in object-cover transition-opacity duration-200 ${heroLoaded ? 'opacity-100' : 'opacity-0'}`
+                : `w-full cursor-zoom-in object-cover transition-opacity duration-200 ${heroLoaded ? 'opacity-100' : 'opacity-0'}`
+            }
+            style={
+              isQuarterTurn
+                ? {
+                    width: `${100 / visualAspect}%`,
+                    height: `${100 * visualAspect}%`,
+                    maxWidth: 'none',
+                    transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+                  }
+                : {
+                    aspectRatio: visualAspect,
+                    transform: rotation ? `rotate(${rotation}deg)` : undefined,
+                  }
+            }
             onLoad={handleHeroLoad}
             onClick={() => setLightboxOpen(true)}
           />
@@ -92,25 +127,29 @@ export default function Hero({ images, alt, id, boardId }: HeroProps) {
         )}
       </div>
 
-      {canCycle && (
+      {showControls && (
         <div className="px-7 pt-4 pb-1">
           <CaptionRow
             index={heroIdx + 1}
             total={images.length}
             activeIsCover={activeIsCover}
-            onPromote={canEdit ? promoteActive : undefined}
+            onPromote={canEdit && canCycle ? promoteActive : undefined}
+            onRotate={canEdit ? rotateActive : undefined}
           />
-          <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1.5">
-            {images.map((img, i) => (
-              <ThumbButton
-                key={img.id}
-                url={img.url}
-                active={i === heroIdx}
-                label={`Show frame ${i + 1}`}
-                onSelect={() => setHeroIdx(i)}
-              />
-            ))}
-          </div>
+          {canCycle && (
+            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1.5">
+              {images.map((img, i) => (
+                <ThumbButton
+                  key={img.id}
+                  url={img.url}
+                  rotation={img.rotation}
+                  active={i === heroIdx}
+                  label={`Show frame ${i + 1}`}
+                  onSelect={() => setHeroIdx(i)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -118,6 +157,8 @@ export default function Hero({ images, alt, id, boardId }: HeroProps) {
         open={lightboxOpen}
         src={heroUrl}
         alt={alt}
+        rotation={rotation}
+        naturalAspect={heroAspect}
         onClose={() => setLightboxOpen(false)}
         index={heroIdx}
         total={images.length}
@@ -134,6 +175,7 @@ type CaptionRowProps = {
   // Undefined when the viewer lacks edit permission — the "Set as cover"
   // button is hidden in that case (the index counter alone remains).
   onPromote?: () => void;
+  onRotate?: () => void;
 };
 
 function CaptionRow({
@@ -141,36 +183,64 @@ function CaptionRow({
   total,
   activeIsCover,
   onPromote,
+  onRotate,
 }: CaptionRowProps) {
   const pad = (n: number) => n.toString().padStart(2, '0');
+  const multi = total > 1;
   return (
-    <div className="text-fg-subtle flex items-center justify-between text-[10px] font-medium tracking-[0.16em] uppercase">
-      <span className="tabular-nums">
-        Frame {pad(index)} <span aria-hidden>/</span> {pad(total)}
-      </span>
-      {activeIsCover ? (
+    <div className="text-fg-subtle flex items-center justify-between gap-2 text-[10px] font-medium tracking-[0.16em] uppercase">
+      {multi ? (
+        <span className="tabular-nums">
+          Frame {pad(index)} <span aria-hidden>/</span> {pad(total)}
+        </span>
+      ) : (
         <span className="text-fg-muted">Cover</span>
-      ) : onPromote ? (
-        <button
-          type="button"
-          onClick={onPromote}
-          className="text-fg-muted hover:text-fg rounded-sm tracking-[0.16em] uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          Set as cover
-        </button>
-      ) : null}
+      )}
+      <div className="flex items-center gap-3">
+        {onRotate && (
+          <button
+            type="button"
+            onClick={onRotate}
+            aria-label="Rotate image 90 degrees clockwise"
+            title="Rotate 90°"
+            className="text-fg-muted hover:text-fg focus-visible:ring-focus inline-flex min-h-6 items-center gap-1 rounded-sm px-1 tracking-[0.16em] uppercase transition-colors outline-none focus-visible:ring-2"
+          >
+            <RotateCw size={11} strokeWidth={1.75} aria-hidden />
+            <span>Rotate</span>
+          </button>
+        )}
+        {multi &&
+          (activeIsCover ? (
+            <span className="text-fg-muted">Cover</span>
+          ) : onPromote ? (
+            <button
+              type="button"
+              onClick={onPromote}
+              className="text-fg-muted hover:text-fg focus-visible:ring-focus min-h-6 rounded-sm px-1 tracking-[0.16em] uppercase transition-colors outline-none focus-visible:ring-2"
+            >
+              Set as cover
+            </button>
+          ) : null)}
+      </div>
     </div>
   );
 }
 
 type ThumbButtonProps = {
   url: string;
+  rotation: ImageRotation;
   active: boolean;
   label: string;
   onSelect: () => void;
 };
 
-function ThumbButton({ url, active, label, onSelect }: ThumbButtonProps) {
+function ThumbButton({
+  url,
+  rotation,
+  active,
+  label,
+  onSelect,
+}: ThumbButtonProps) {
   return (
     <div className="relative shrink-0">
       <button
@@ -178,9 +248,9 @@ function ThumbButton({ url, active, label, onSelect }: ThumbButtonProps) {
         onClick={onSelect}
         aria-label={label}
         aria-pressed={active}
-        className={`ring-border/60 block h-14 w-14 overflow-hidden rounded-md ring-1 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-focus ${active ? 'opacity-100' : 'opacity-60 hover:opacity-100'}`}
+        className={`ring-border/60 focus-visible:ring-focus block h-14 w-14 overflow-hidden rounded-md ring-1 transition-opacity outline-none focus-visible:ring-2 ${active ? 'opacity-100' : 'opacity-60 hover:opacity-100'}`}
       >
-        <Thumbnail url={url} />
+        <Thumbnail url={url} rotation={rotation} />
       </button>
       <span
         aria-hidden
@@ -206,14 +276,20 @@ function CycleButton({
         onClick();
       }}
       aria-label={side === 'left' ? 'Previous image' : 'Next image'}
-      className={`absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white opacity-0 outline-none transition-all hover:bg-black/70 group-hover/hero:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-focus ${side === 'left' ? 'left-3' : 'right-3'}`}
+      className={`focus-visible:ring-focus absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-all outline-none group-hover/hero:opacity-100 hover:bg-black/70 focus-visible:opacity-100 focus-visible:ring-2 ${side === 'left' ? 'left-3' : 'right-3'}`}
     >
       <Icon size={16} strokeWidth={1.75} aria-hidden />
     </button>
   );
 }
 
-function Thumbnail({ url }: { url: string }) {
+function Thumbnail({
+  url,
+  rotation,
+}: {
+  url: string;
+  rotation: ImageRotation;
+}) {
   const [loaded, setLoaded] = useState(false);
   const [trackedUrl, setTrackedUrl] = useState(url);
   if (url !== trackedUrl) {
@@ -228,6 +304,7 @@ function Thumbnail({ url }: { url: string }) {
         src={url}
         alt=""
         className={`h-full w-full object-cover transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+        style={rotation ? { transform: `rotate(${rotation}deg)` } : undefined}
         draggable={false}
         loading="lazy"
         decoding="async"

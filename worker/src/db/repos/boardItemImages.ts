@@ -93,6 +93,27 @@ export class BoardItemImagesTxRepo extends BoardItemImagesReadRepo {
     this.tx.stage(this.tx.db.insert(schema.boardItemImages).values(values));
   }
 
+  stageUpdateRotation(
+    boardItemId: string,
+    imageId: string,
+    rotation: number,
+    updatedAt: number,
+  ): void {
+    this.tx.stage(
+      this.tx.db
+        .update(schema.boardItemImages)
+        .set({ rotation, updatedAt })
+        .where(
+          and(
+            eq(schema.boardItemImages.id, imageId),
+            eq(schema.boardItemImages.boardItemId, boardItemId),
+            isNull(schema.boardItemImages.deletedAt),
+            accessibleScope(this.tx.db, this.scope),
+          ),
+        ),
+    );
+  }
+
   // Hard-delete every image for one placement, regardless of trash state.
   // Used by reparseItem to swap the image set. Scoped via board access.
   stageHardDeleteAllForBoardItem(boardItemId: string): void {
