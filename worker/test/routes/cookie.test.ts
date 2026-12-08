@@ -14,22 +14,22 @@ describe('buildSessionCookie', () => {
     expect(cookie).not.toContain('Partitioned');
   });
 
-  it('uses None + Secure + Partitioned on staging/prod', () => {
+  it('uses Lax + Secure on staging/prod', () => {
     for (const env of ['staging', 'production'] as const) {
       const cookie = buildSessionCookie('sess-1', env);
-      expect(cookie).toContain('SameSite=None');
+      expect(cookie).toContain('SameSite=Lax');
       expect(cookie).toContain('Secure');
-      expect(cookie).toContain('Partitioned');
+      expect(cookie).not.toContain('Partitioned');
     }
   });
 
-  it('clears with the same CHIPS attrs so Chromium expires the partitioned cookie', () => {
+  it('clears with matching Secure + Lax attrs on staging/prod', () => {
     const cookie = buildSessionCookie('', 'production', 0);
     expect(cookie).toContain('tack_sess=');
     expect(cookie).toContain('Max-Age=0');
-    expect(cookie).toContain('SameSite=None');
+    expect(cookie).toContain('SameSite=Lax');
     expect(cookie).toContain('Secure');
-    expect(cookie).toContain('Partitioned');
+    expect(cookie).not.toContain('Partitioned');
   });
 });
 

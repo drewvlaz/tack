@@ -42,32 +42,19 @@ export function buildSessionCookie(
   maxAge: number = SESSION_MAX_AGE,
 ): string {
   const isDev = environment === 'development';
-  // SameSite policy is driven by the deployment topology:
-  //   Dev: frontend and worker both run on `localhost` → same-site → Lax is
-  //        fine (and avoids needing Secure on http).
-  //   Staging/prod: frontend on *.pages.dev, worker on *.workers.dev →
-  //        cross-site. Browsers refuse to send SameSite=Lax cookies on
-  //        cross-site fetch/XHR, so signup looks fine but the very next
-  //        request lands without the cookie. Need SameSite=None + Secure
-  //        (Secure is mandatory for None per spec).
-  //   Partitioned (CHIPS) is required for privacy Chromium forks
-  //        (Helium, Brave, ungoogled-chromium) and Chrome Incognito /
-  //        Tracking Protection: unpartitioned SameSite=None cookies are
-  //        third-party on this topology and those browsers drop them by
-  //        default. Stock Chrome still accepts the unpartitioned cookie,
-  //        which is why boards load there. Firefox already partitions
-  //        automatically. Must also be present on the Max-Age=0 clear so
-  //        logout expires the partitioned cookie, not a different
-  //        unpartitioned one.
+  // Same-origin in every deployed env (Pages Functions proxy /api/* and
+  // /trpc/* to the worker via a service binding) and same-site locally
+  // (localhost), so first-party SameSite=Lax works across all browsers
+  // including Safari / iOS ITP.
   const parts = [
     `${SESSION_COOKIE}=${value}`,
     'Path=/',
     'HttpOnly',
-    `SameSite=${isDev ? 'Lax' : 'None'}`,
+    'SameSite=Lax',
     `Max-Age=${maxAge}`,
   ];
   if (!isDev) {
-    parts.push('Secure', 'Partitioned');
+    parts.push('Secure');
   }
   return parts.join('; ');
 }

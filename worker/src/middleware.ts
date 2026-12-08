@@ -27,12 +27,9 @@ export function corsMiddleware<B extends OriginEnv>(): MiddlewareHandler<{
   });
 }
 
-// Request-side CSRF defense-in-depth. The session cookie is SameSite=None on
-// staging/prod (cross-site frontend↔worker), so browsers will attach it to any
-// request the attacker can cause — including ones CORS allows through (e.g.
-// simple GETs, or any POST if FRONTEND_ORIGIN ever gets misconfigured). For
-// state-changing methods we additionally require the request's Origin header
-// to match the allowlist; the cookie only "works" when both checks agree.
+// Request-side CSRF defense-in-depth. For state-changing methods we require
+// any present Origin header to match the allowlist, so CORS and CSRF checks
+// must agree.
 //
 // Origin is set by every modern browser on non-GET requests. An absent Origin
 // means the caller isn't a browser (curl, server-to-server) — which can only

@@ -1,3 +1,14 @@
 name = "tack"
 pages_build_output_dir = "dist"
 compatibility_date = "2025-10-01"
+
+# Same-origin proxy (`functions/{api,trpc}/[[path]].ts`) forwards API traffic to
+# the matching environment's worker via a service binding so auth cookies stay
+# first-party across every browser (including Safari / iOS ITP).
+[[env.preview.services]]
+binding = "API"
+service = "tack-worker-staging"
+
+[[env.production.services]]
+binding = "API"
+service = "tack-worker"

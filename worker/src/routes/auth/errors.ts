@@ -1,3 +1,4 @@
+import { TRPCError } from '@trpc/server';
 import type { Context } from 'hono';
 import { log } from '../../lib/log';
 import { AuthError } from '../../services/auth';
@@ -20,6 +21,9 @@ export function authErrorResponse(c: Context, err: unknown): Response {
       });
     }
     return c.json({ error: err.code, message: err.message }, status);
+  }
+  if (err instanceof TRPCError && err.code === 'BAD_REQUEST') {
+    return c.json({ error: 'invalid_invite', message: err.message }, 400);
   }
   log.error('auth route failure', err);
   return c.json({ error: 'internal_error' }, 500);

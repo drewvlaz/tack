@@ -36,27 +36,38 @@ export default function InviteScreen({
   const setActiveBoardId = useBoardsStore((s) => s.setActiveBoardId);
 
   // Logged-in path: kick off the accept exactly once when we know who the
-  // user is. The ref guards against StrictMode double-effects and against
-  // accept being slow (React re-rendering while mutation is in-flight would
-  // otherwise re-fire).
+  // user is. Skip during/after signup — signup-with-token already redeemed
+  // the invite atomically, and useSignup populates ME_QUERY_KEY before the
+  // mutate onSuccess unmounts this screen.
+  const { mutate: acceptMutate } = accept;
   const acceptedRef = useRef(false);
   useEffect(() => {
-    if (meLoading || !me || acceptedRef.current) {
+    if (
+      meLoading ||
+      !me ||
+      acceptedRef.current ||
+      signup.isPending ||
+      signup.isSuccess
+    ) {
       return;
     }
     acceptedRef.current = true;
-    accept.mutate(token, {
+    acceptMutate(token, {
       onSuccess: ({ boardId }) => {
         setActiveBoardId(boardId);
         onAccepted(boardId);
       },
-      onError: () => {
-        // Surface the error in the rendered tree; reset the guard so the
-        // user can manually retry if they fix something.
-        acceptedRef.current = false;
-      },
     });
-  }, [me, meLoading, token, accept, setActiveBoardId, onAccepted]);
+  }, [
+    me,
+    meLoading,
+    token,
+    acceptMutate,
+    setActiveBoardId,
+    onAccepted,
+    signup.isPending,
+    signup.isSuccess,
+  ]);
 
   if (meLoading) {
     return <div className="bg-surface h-screen w-screen" />;
@@ -176,7 +187,7 @@ function LoggedOutInvite({
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`flex-1 rounded px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+            className={`focus-visible:ring-focus flex-1 rounded px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 ${
               mode === m
                 ? 'bg-surface-muted text-fg'
                 : 'text-fg-muted hover:text-fg'
@@ -260,4 +271,3 @@ function Card({
     </div>
   );
 }
-
