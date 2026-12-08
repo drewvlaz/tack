@@ -45,7 +45,7 @@ Every command runs from the repo root **or** from inside a workspace — the roo
 
 **Adding a new script:** add it to the owning workspace's `package.json`, then mirror at root as `"<name>": "pnpm --filter @tack/<workspace> run <name>"`. Cross-workspace scripts that should fan out (lint/test) use `pnpm -r --if-present run <name>`. Pass args directly: `pnpm <name> <args>`.
 
-Frontend talks to the worker via tRPC at `${VITE_API_URL ?? 'http://localhost:8787'}/trpc`. Images are served via the worker's `/api/images/*` proxy (not tRPC).
+Frontend talks to the worker via tRPC at `${VITE_API_URL ?? 'http://localhost:8787'}/trpc` (relative `/trpc` on staging/prod via Pages Function service-binding proxy in `web/functions/` so auth cookies stay same-origin). Images are served via `/api/images/*` (not tRPC).
 
 ## Tech stack
 
