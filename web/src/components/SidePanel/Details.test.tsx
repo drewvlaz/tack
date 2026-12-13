@@ -129,4 +129,44 @@ describe('Details overrides editor', () => {
     expect(patchProductMock).not.toHaveBeenCalled();
     expect(queryByLabelText('Price')).toBeNull();
   });
+
+  it('does not override untouched fields when item refreshes while editor is open', async () => {
+    const initial = makeItem({ title: 'Wool Coat', price: 890 });
+    patchProductMock.mockResolvedValue(
+      makeItem({
+        title: 'Wool Coat (Refreshed)',
+        price: 700,
+        overriddenFields: ['price'],
+      }),
+    );
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    const { rerender, getByRole, getByLabelText } = render(
+      <QueryClientProvider client={client}>
+        <Details item={initial} boardId="board-1" canEdit />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(getByRole('button', { name: 'Edit' }));
+
+    // Simulate a background refresh changing `title` while the user is editing `price`.
+    rerender(
+      <QueryClientProvider client={client}>
+        <Details
+          item={makeItem({ title: 'Wool Coat (Refreshed)', price: 890 })}
+          boardId="board-1"
+          canEdit
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(getByLabelText('Price'), { target: { value: '700' } });
+    fireEvent.click(getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(patchProductMock).toHaveBeenCalledWith('item-1', { price: 700 }),
+    );
+  });
 });

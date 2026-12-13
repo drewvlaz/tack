@@ -6,7 +6,13 @@ import {
   Pencil,
   RotateCcw,
 } from 'lucide-react';
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import type { OverridableField, ProductItemPatch } from '../../api/items';
 import { usePatchProductItem } from '../../hooks/server/usePatchProductItem';
 import type { BoardItem } from '../../lib/trpc';
@@ -240,6 +246,18 @@ function DetailsEditor({ item, boardId, onDone }: DetailsEditorProps) {
   const [currencyError, setCurrencyError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Baseline snapshot captured when the editor opens (and updated per-field
+  // on reset). Diffing against this instead of the live `item` prop ensures a
+  // background refresh while editing won't turn untouched inputs into sticky
+  // manual overrides.
+  const baselineRef = useRef({
+    brand: item.brand?.trim() || null,
+    title: item.title?.trim() || null,
+    description: item.description?.trim() || null,
+    price: item.price,
+    currency: item.currency.trim().toUpperCase(),
+  });
+
   const overridden = new Set<OverridableField>(item.overriddenFields);
 
   function resetFields(fields: OverridableField[]) {
@@ -254,16 +272,24 @@ function DetailsEditor({ item, boardId, onDone }: DetailsEditorProps) {
           for (const field of fields) {
             if (field === 'brand') {
               setBrand(updated.brand ?? '');
+              baselineRef.current.brand = updated.brand?.trim() || null;
             } else if (field === 'title') {
               setTitle(updated.title ?? '');
+              baselineRef.current.title = updated.title?.trim() || null;
             } else if (field === 'price') {
               setPrice(updated.price !== null ? String(updated.price) : '');
+              baselineRef.current.price = updated.price;
               setPriceError(null);
             } else if (field === 'currency') {
               setCurrency(updated.currency);
+              baselineRef.current.currency = updated.currency
+                .trim()
+                .toUpperCase();
               setCurrencyError(null);
             } else if (field === 'description') {
               setDescription(updated.description ?? '');
+              baselineRef.current.description =
+                updated.description?.trim() || null;
             }
           }
         },
@@ -293,20 +319,21 @@ function DetailsEditor({ item, boardId, onDone }: DetailsEditorProps) {
     const nextBrand = brand.trim() || null;
     const nextTitle = title.trim() || null;
     const nextDescription = description.trim() || null;
+    const baseline = baselineRef.current;
 
-    if (nextBrand !== item.brand) {
+    if (nextBrand !== baseline.brand) {
       patch.brand = nextBrand;
     }
-    if (nextTitle !== item.title) {
+    if (nextTitle !== baseline.title) {
       patch.title = nextTitle;
     }
-    if (nextDescription !== item.description) {
+    if (nextDescription !== baseline.description) {
       patch.description = nextDescription;
     }
-    if (parsedPrice.value !== item.price) {
+    if (parsedPrice.value !== baseline.price) {
       patch.price = parsedPrice.value;
     }
-    if (nextCurrency !== item.currency) {
+    if (nextCurrency !== baseline.currency) {
       patch.currency = nextCurrency;
     }
 
