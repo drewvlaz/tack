@@ -196,12 +196,12 @@ private struct ImagePager: View {
         } else {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(images) { image in
+                    ForEach(Array(images.enumerated()), id: \.element.id) { position, image in
                         RemoteImage(image: image, contentMode: .fit, maxPixels: 1600)
                             .containerRelativeFrame(.horizontal)
                             .accessibilityElement()
                             .accessibilityAddTraits(.isImage)
-                            .accessibilityLabel("\(item.displayTitle), image \(index + 1) of \(images.count)")
+                            .accessibilityLabel("\(item.displayTitle), image \(position + 1) of \(images.count)")
                     }
                 }
                 .scrollTargetLayout()

@@ -7,6 +7,7 @@ struct TagSection: View {
 
     @State private var draft = ""
     @State private var boardTags: [String] = []
+    @State private var error: String?
     @FocusState private var isFocused: Bool
 
     private var suggestions: [String] {
@@ -50,6 +51,9 @@ struct TagSection: View {
                         .frame(minHeight: 44)
                         .background(Theme.surfaceRaised, in: .capsule)
                         .overlay { Capsule().strokeBorder(Theme.border) }
+                    if let error {
+                        ErrorText(message: error)
+                    }
                     if isFocused, !suggestions.isEmpty {
                         FlowLayout(spacing: 8) {
                             ForEach(suggestions, id: \.self) { tag in
@@ -72,6 +76,11 @@ struct TagSection: View {
     }
 
     private func add(_ name: String) {
+        guard BoardModel.normalizeTag(name).utf16.count <= 64 else {
+            error = "Tags can be up to 64 characters."
+            return
+        }
+        error = nil
         draft = ""
         Task { await model.addTag(name, to: item.id) }
     }

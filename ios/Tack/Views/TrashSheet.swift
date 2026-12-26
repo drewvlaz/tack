@@ -55,7 +55,7 @@ struct TrashSheet: View {
             } message: {
                 Text("Everything in this board’s trash will be permanently deleted.")
             }
-            .alert("Delete forever?", isPresented: Binding { purging != nil } set: { if !$0 { purging = nil } }, presenting: purging) { item in
+            .alert("Delete forever?", isPresented: $purging.isPresent, presenting: purging) { item in
                 Button("Cancel", role: .cancel) {}
                 Button("Delete forever", role: .destructive) {
                     perform { try await model.purge(item) } onSuccess: { remove(item) }

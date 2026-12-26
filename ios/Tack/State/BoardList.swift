@@ -53,6 +53,14 @@ final class BoardList {
         }
     }
 
+    func reload() async {
+        async let list: Void = load()
+        if let active {
+            await model(for: active).load()
+        }
+        await list
+    }
+
     func select(_ id: String) {
         activeID = id
         UserDefaults.standard.set(id, forKey: Self.activeKey)

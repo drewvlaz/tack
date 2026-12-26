@@ -5,8 +5,6 @@ struct APIError: Error, Equatable {
     let message: String
 }
 
-struct Ack: Decodable {}
-
 private struct ProcedureSuccess<Output: Decodable>: Decodable {
     struct Result: Decodable { let data: Output }
     let result: Result
@@ -42,6 +40,8 @@ final class APIClient {
     var onUnauthorized: () -> Void = {}
     private let session: URLSession
 
+    static let defaultTimeoutSeconds: TimeInterval = 20
+
     private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
@@ -50,7 +50,6 @@ final class APIClient {
 
     init(baseURL: URL = defaultBaseURL, configuration: URLSessionConfiguration = .default) {
         self.baseURL = baseURL
-        configuration.timeoutIntervalForRequest = 120
         configuration.urlCache = nil
         session = URLSession(configuration: configuration)
     }
@@ -67,36 +66,43 @@ final class APIClient {
     // MARK: tRPC
 
     func query<Output: Decodable>(_ procedure: String) async throws -> Output {
-        try await callProcedure(URLRequest(url: procedureURL(procedure)))
+        try await callProcedure(URLRequest(url: procedureURL(procedure), timeoutInterval: Self.defaultTimeoutSeconds))
     }
 
     func query<Output: Decodable>(_ procedure: String, _ input: some Encodable) async throws -> Output {
         try await callProcedure(Self.queryRequest(procedureURL(procedure), input))
     }
 
-    func mutate<Output: Decodable>(_ procedure: String, _ input: some Encodable) async throws -> Output {
-        try await callProcedure(Self.jsonRequest(procedureURL(procedure), input))
+    func mutate<Output: Decodable>(
+        _ procedure: String,
+        _ input: some Encodable,
+        timeoutSeconds: TimeInterval = defaultTimeoutSeconds
+    ) async throws -> Output {
+        try await callProcedure(Self.jsonRequest(procedureURL(procedure), input, timeoutSeconds: timeoutSeconds))
     }
 
-    func mutateVoid(_ procedure: String, _ input: some Encodable) async throws {
-        let (data, status) = try await send(Self.jsonRequest(procedureURL(procedure), input))
-        guard (200..<300).contains(status) else {
-            let _: Ack = try reportingUnauthorized { try Self.decodeProcedure(data, status: status) }
-            return
-        }
+    func mutate(
+        _ procedure: String,
+        _ input: some Encodable,
+        timeoutSeconds: TimeInterval = defaultTimeoutSeconds
+    ) async throws {
+        _ = try await callProcedure(Self.jsonRequest(procedureURL(procedure), input, timeoutSeconds: timeoutSeconds))
     }
 
     static func queryRequest(_ url: URL, _ input: some Encodable) throws -> URLRequest {
         let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
         var components = URLComponents(url: url, resolvingAgainstBaseURL: true)!
         components.percentEncodedQuery = "input=" + json.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
-        return URLRequest(url: components.url!)
+        return URLRequest(url: components.url!, timeoutInterval: defaultTimeoutSeconds)
     }
 
     static func decodeProcedure<Output: Decodable>(_ data: Data, status: Int) throws -> Output {
-        if (200..<300).contains(status) {
-            return try decoder.decode(ProcedureSuccess<Output>.self, from: data).result.data
-        }
+        try checkProcedure(data, status: status)
+        return try decoder.decode(ProcedureSuccess<Output>.self, from: data).result.data
+    }
+
+    private static func checkProcedure(_ data: Data, status: Int) throws {
+        if (200..<300).contains(status) { return }
         guard let failure = try? decoder.decode(ProcedureFailure.self, from: data) else {
             throw APIError(code: "HTTP_\(status)", message: "Something went wrong.")
         }
@@ -108,13 +114,15 @@ final class APIClient {
     }
 
     private func callProcedure<Output: Decodable>(_ request: URLRequest) async throws -> Output {
-        let (data, status) = try await send(request)
-        return try reportingUnauthorized { try Self.decodeProcedure(data, status: status) }
+        let data = try await callProcedure(request)
+        return try Self.decodeProcedure(data, status: 200)
     }
 
-    private func reportingUnauthorized<Output>(_ decode: () throws -> Output) throws -> Output {
+    private func callProcedure(_ request: URLRequest) async throws -> Data {
+        let (data, status) = try await send(request)
         do {
-            return try decode()
+            try Self.checkProcedure(data, status: status)
+            return data
         } catch let error as APIError where error.code == "UNAUTHORIZED" {
             onUnauthorized()
             throw error
@@ -124,7 +132,7 @@ final class APIClient {
     // MARK: Auth
 
     func currentUser() async throws -> User {
-        try await callAuth(URLRequest(url: authURL("me")))
+        try await callAuth(URLRequest(url: authURL("me"), timeoutInterval: Self.defaultTimeoutSeconds))
     }
 
     func authenticate(_ mode: AuthMode, email: String, password: String) async throws -> User {
@@ -132,7 +140,7 @@ final class APIClient {
     }
 
     func logout() async throws {
-        let _: Ack = try await callAuth(Self.jsonRequest(authURL("logout"), [String: String]()))
+        _ = try await send(Self.jsonRequest(authURL("logout"), [String: String]()))
     }
 
     private func authURL(_ path: String) -> URL {
@@ -153,8 +161,12 @@ final class APIClient {
 
     // MARK: Transport
 
-    private static func jsonRequest(_ url: URL, _ body: some Encodable) throws -> URLRequest {
-        var request = URLRequest(url: url)
+    private static func jsonRequest(
+        _ url: URL,
+        _ body: some Encodable,
+        timeoutSeconds: TimeInterval = defaultTimeoutSeconds
+    ) throws -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: timeoutSeconds)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONEncoder().encode(body)

@@ -63,6 +63,8 @@ private struct TagsInput: Encodable {
     let names: [String]
 }
 
+private let pageReadTimeoutSeconds: TimeInterval = 120
+
 extension APIClient {
     func boards() async throws -> [Board] {
         try await query("boards.list")
@@ -77,11 +79,11 @@ extension APIClient {
     }
 
     func deleteBoard(id: String) async throws {
-        let _: Ack = try await mutate("boards.delete", ["id": id])
+        try await mutate("boards.delete", ["id": id])
     }
 
     func leaveBoard(id: String) async throws {
-        let _: Ack = try await mutate("boards.leave", ["boardId": id])
+        try await mutate("boards.leave", ["boardId": id])
     }
 
     func items(boardID: String) async throws -> [BoardItem] {
@@ -89,7 +91,7 @@ extension APIClient {
     }
 
     func parse(url: String) async throws -> ParseResult {
-        try await mutate("parseUrl", ["url": url])
+        try await mutate("parseUrl", ["url": url], timeoutSeconds: pageReadTimeoutSeconds)
     }
 
     func addProduct(boardID: String, _ product: NewProduct) async throws -> BoardItem {
@@ -109,7 +111,7 @@ extension APIClient {
     }
 
     func patchText(id: String, content: String) async throws {
-        let _: Ack = try await mutate("boards.patchTextItem", PatchInput(id: id, patch: ["content": content]))
+        try await mutate("boards.patchTextItem", PatchInput(id: id, patch: ["content": content]))
     }
 
     func patchProduct(id: String, _ patch: ProductPatch) async throws -> BoardItem {
@@ -117,15 +119,15 @@ extension APIClient {
     }
 
     func reparse(id: String) async throws {
-        let _: Ack = try await mutate("boards.reparseItem", ["id": id])
+        try await mutate("boards.reparseItem", ["id": id], timeoutSeconds: pageReadTimeoutSeconds)
     }
 
     func trashItem(id: String) async throws {
-        let _: Ack = try await mutate("boards.deleteItem", ["id": id])
+        try await mutate("boards.deleteItem", ["id": id])
     }
 
     func setCover(id: String, imageID: String) async throws {
-        try await mutateVoid("boards.setPrimaryImage", ["id": id, "imageId": imageID])
+        try await mutate("boards.setPrimaryImage", ["id": id, "imageId": imageID])
     }
 
     func setRotation(id: String, imageID: String, rotation: Int) async throws {
@@ -134,7 +136,7 @@ extension APIClient {
             let imageId: String
             let rotation: Int
         }
-        let _: Ack = try await mutate(
+        try await mutate(
             "boards.setImageRotation",
             Input(id: id, imageId: imageID, rotation: rotation)
         )
@@ -145,11 +147,11 @@ extension APIClient {
     }
 
     func addTag(_ name: String, itemID: String) async throws {
-        let _: Ack = try await mutate("boards.addTags", TagsInput(boardItemIds: [itemID], names: [name]))
+        try await mutate("boards.addTags", TagsInput(boardItemIds: [itemID], names: [name]))
     }
 
     func removeTag(_ name: String, itemID: String) async throws {
-        let _: Ack = try await mutate("boards.removeTags", TagsInput(boardItemIds: [itemID], names: [name]))
+        try await mutate("boards.removeTags", TagsInput(boardItemIds: [itemID], names: [name]))
     }
 
     func trash(boardID: String) async throws -> [BoardItem] {
@@ -157,14 +159,14 @@ extension APIClient {
     }
 
     func restoreItem(id: String) async throws {
-        let _: Ack = try await mutate("boards.restoreItem", ["id": id])
+        try await mutate("boards.restoreItem", ["id": id])
     }
 
     func purgeItem(id: String) async throws {
-        let _: Ack = try await mutate("boards.purgeItem", ["id": id])
+        try await mutate("boards.purgeItem", ["id": id])
     }
 
     func emptyTrash(boardID: String) async throws {
-        let _: Ack = try await mutate("boards.emptyTrash", ["boardId": boardID])
+        try await mutate("boards.emptyTrash", ["boardId": boardID])
     }
 }

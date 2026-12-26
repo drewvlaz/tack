@@ -4,6 +4,7 @@ struct BoardScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsBoards = false
+    @State private var wasInBackground = false
 
     var body: some View {
         Group {
@@ -33,10 +34,13 @@ struct BoardScreen: View {
                 .modifier(ToastOverlay())
         }
         .task { await app.boards.load() }
-        .onChange(of: scenePhase) { old, new in
-            guard old == .background || old == .inactive, new == .active,
-                  app.boards.phase == .loaded else { return }
-            Task { await app.boards.load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                wasInBackground = true
+            } else if phase == .active, wasInBackground {
+                wasInBackground = false
+                Task { await app.boards.reload() }
+            }
         }
     }
 }
@@ -52,11 +56,9 @@ private struct BoardGrid: View {
     @Binding var showsBoards: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var path: [String] = []
     @State private var sheet: Sheet?
-    @State private var wasInBackground = false
     @Namespace private var zoom
 
     var body: some View {
@@ -82,19 +84,7 @@ private struct BoardGrid: View {
             }
             .modifier(ToastOverlay())
         }
-        .task {
-            if model.phase != .loaded {
-                await model.load()
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                wasInBackground = true
-            } else if phase == .active, wasInBackground {
-                wasInBackground = false
-                Task { await model.load() }
-            }
-        }
+        .task { await model.load() }
     }
 
     @ViewBuilder
@@ -137,7 +127,7 @@ private struct BoardGrid: View {
                 .animation(reduceMotion ? nil : Theme.cardSpring, value: model.pendingAdds)
             }
         }
-        .refreshable { await Task { await model.load() }.value }
+        .refreshable { _ = await Task { await model.load() }.value }
         .accessibilityIdentifier("board")
     }
 

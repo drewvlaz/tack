@@ -7,6 +7,8 @@ private final class Marker {}
 private final class StubServer: URLProtocol {
     nonisolated(unsafe) static var items = Data()
     nonisolated(unsafe) static var writesSucceed = true
+    nonisolated(unsafe) static var failingProcedure: String?
+    nonisolated(unsafe) static var readsSucceed = true
 
     override nonisolated init(request: URLRequest, cachedResponse: CachedURLResponse?, client: URLProtocolClient?) {
         super.init(request: request, cachedResponse: cachedResponse, client: client)
@@ -18,7 +20,8 @@ private final class StubServer: URLProtocol {
 
     override nonisolated func startLoading() {
         let isRead = request.httpMethod == "GET"
-        let succeeds = isRead || Self.writesSucceed
+        let isFailingProcedure = Self.failingProcedure.map { request.url!.path.hasSuffix($0) } ?? false
+        let succeeds = isRead ? Self.readsSucceed : Self.writesSucceed && !isFailingProcedure
         let response = HTTPURLResponse(
             url: request.url!, statusCode: succeeds ? 200 : 500, httpVersion: nil, headerFields: nil
         )!
@@ -33,6 +36,8 @@ private final class StubServer: URLProtocol {
 struct BoardModelTests {
     private func loadedBoard(onMessage: @escaping (String) -> Void = { _ in }) async throws -> BoardModel {
         let url = try #require(Bundle(for: Marker.self).url(forResource: "items", withExtension: "json"))
+        StubServer.readsSucceed = true
+        StubServer.failingProcedure = nil
         StubServer.items = try Data(contentsOf: url)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubServer.self]
@@ -66,5 +71,26 @@ struct BoardModelTests {
         #expect(rotation(model) == 0)
         #expect(model.item("bi-2") != nil)
         #expect(messages.count == 2)
+    }
+
+    @Test func aFailedWriteKeepsOtherWritesThatSucceeded() async throws {
+        StubServer.writesSucceed = true
+        let model = try await loadedBoard()
+        StubServer.failingProcedure = "boards.setImageRotation"
+        StubServer.readsSucceed = false
+        async let tag: Void = model.addTag("saved", to: "bi-2")
+        async let turn: Void = model.rotate("bi-1", imageID: "img-1")
+        _ = await (tag, turn)
+        #expect(model.item("bi-2")?.tags == ["saved"])
+        #expect(rotation(model) == 0)
+    }
+
+    @Test func refreshOnlyReportsSuccessAfterReloading() async throws {
+        StubServer.writesSucceed = true
+        var messages: [String] = []
+        let model = try await loadedBoard { messages.append($0) }
+        StubServer.readsSucceed = false
+        await model.refresh("bi-1")
+        #expect(messages == ["Something went wrong."])
     }
 }

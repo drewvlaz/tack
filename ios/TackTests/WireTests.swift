@@ -58,6 +58,7 @@ struct WireTests {
             let _: [Board] = try APIClient.decodeProcedure(fixture("unauthorized"), status: 401)
         }
         #expect(unauthorized?.code == "UNAUTHORIZED")
+        #expect(try userMessage(for: #require(unauthorized)) == "Your session ended. Sign in again.")
 
         let unsafe = #expect(throws: APIError.self) {
             let _: ParseResult = try APIClient.decodeProcedure(fixture("unsafe-url"), status: 400)

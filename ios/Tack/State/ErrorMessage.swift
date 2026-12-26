@@ -17,6 +17,7 @@ func userMessage(for error: Error) -> String {
         return "That URL isn’t supported."
     }
     switch error.code {
+    case "UNAUTHORIZED": return "Your session ended. Sign in again."
     case "FORBIDDEN": return "You don’t have permission to do that."
     case "NOT_FOUND": return "That’s no longer available."
     case "INTERNAL_SERVER_ERROR": return "Something went wrong."
