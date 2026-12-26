@@ -31,6 +31,7 @@ src/
 │   ├── server/         TanStack Query — server state (boards + items)
 │   │   ├── useBoards.ts, useCreateBoard.ts, useDeleteBoard.ts, useRenameBoard.ts
 │   │   ├── useBoardItems.ts   useQuery — items on a board
+│   │   ├── useBoardPolling.ts Refetches the open board every 3s; pauses during writes and gestures
 │   │   ├── useAddItem.ts      useMutation — parseUrl → addItem with optimistic skeleton
 │   │   ├── useDeleteItems.ts  useMutation — optimistic batch removal (handles N=1 as well as multi-select)
 │   │   ├── usePatchItems.ts   useMutation — fire-and-forget batch patch of x/y/width/height/zIndex (handles single-card drag and group commit; array shape is required either way)
@@ -38,6 +39,7 @@ src/
 │   └── interaction/    Gesture hooks (Framer Motion + use-gesture)
 │       ├── useCanvasGesture.ts Pan + zoom wiring; Space-held or middle-button → pan, otherwise marquee owns drag
 │       ├── useCardGesture.ts   Generic draggable-with-springs gesture (onTap/onDragStart/onDragMove/onDragEnd); knows nothing about selection
+│       ├── useSyncedMotionValue.ts Motion value that follows a saved number when it changes
 │       ├── useCardResize.ts    Per-card resize gesture
 │       ├── useMarquee.ts       Drag-to-create selection rectangle (mouse/pen only; touch falls through to pan)
 │       ├── useSelectionDrag.tsx Group-drag coordinator: drag targets publish position MVs via useRegisterDragTarget, coordinator drives all selected in lockstep + commits via patchItemsMany
@@ -45,7 +47,6 @@ src/
 │       ├── usePanForPanel.ts   Springs the canvas just enough that a selected product card isn't covered by the right rail. Deselecting never moves the canvas. Product-only (text selections don't mount the panel).
 │       └── useAddUrlFlow.ts    URL-add modal state + 'a' / 'mod+v' hotkeys + drop-at-viewport-center handler
 ├── store/         Zustand. INTERACTION STATE ONLY.
-│   ├── canvas.ts     zIndices, bringToFront
 │   ├── selection.ts  ids (multi-select), primaryId (SidePanel focus), has/replace/toggle/add/set/clear
 │   └── theme.ts
 ├── lib/
@@ -56,14 +57,13 @@ src/
 
 ## State ownership (do not blur)
 
-| Concern                                            | Owner                                         |
-| -------------------------------------------------- | --------------------------------------------- |
-| List of items on a board, their persisted position | TanStack Query (`useBoardItems`)              |
-| Currently selected cards (multi-select)            | Zustand (`useSelectionStore.ids`)             |
-| Focused card driving the SidePanel                 | Zustand (`useSelectionStore.primaryId`)       |
-| Per-card z-index stack from user clicks            | Zustand (`useCanvasStore.zIndices`)           |
-| Drag/pan/zoom in-flight values                     | Framer Motion `MotionValue` (not React state) |
-| Canvas viewport (panX, panY, zoom)                 | `useCanvasGesture` motion values              |
+| Concern                                      | Owner                                         |
+| -------------------------------------------- | --------------------------------------------- |
+| Items on a board, their position and z-index | TanStack Query (`useBoardItems`)              |
+| Currently selected cards (multi-select)      | Zustand (`useSelectionStore.ids`)             |
+| Focused card driving the SidePanel           | Zustand (`useSelectionStore.primaryId`)       |
+| Drag/pan/zoom in-flight values               | Framer Motion `MotionValue` (not React state) |
+| Canvas viewport (panX, panY, zoom)           | `useCanvasGesture` motion values              |
 
 If you find yourself putting items into Zustand or selection into the query cache, stop. The split is deliberate — server data invalidates separately from interaction state, and motion values bypass React renders during drag.
 
@@ -105,7 +105,15 @@ All mutations follow the same shape (see `useAddItem.ts` as the canonical exampl
 2. `onSuccess` — replace optimistic value with server response (do not invalidate — we already have the data).
 3. `onError` — restore previous snapshot from context.
 
-For position/size sync (`usePatchItems`) the mutation is fire-and-forget — Framer Motion is already showing the final position/size, so nothing awaits the server and there's no rollback. It still writes the patch into the items cache in `onMutate`: marquee hit-testing (`Canvas.tsx:getSelectables`), `usePanForPanel`, and lazy-load visibility all read geometry from the cache, and would otherwise test against pre-drag rects. Card motion values are seeded from `x`/`y`/`width`/`height` only on mount, so the cache write doesn't re-drive the springs. Both single-card commits and group commits go through the same hook with an array-wrapped input; the worker batches each call inside one `withTransaction`.
+For position/size sync (`usePatchItems`) the mutation is fire-and-forget — Framer Motion is already showing the final position/size, so nothing awaits the server and there's no rollback. It still writes the patch into the items cache in `onMutate`: marquee hit-testing (`Canvas.tsx:getSelectables`), `usePanForPanel`, and lazy-load visibility all read geometry from the cache, and would otherwise test against pre-drag rects. Card motion values follow the cached `x`/`y`/`width`/`height` (`useSyncedMotionValue`); after a local gesture they already match, so the cache write moves nothing. Both single-card commits and group commits go through the same hook with an array-wrapped input; the worker batches each call inside one `withTransaction`.
+
+## Picking up changes from other devices
+
+`useBoardPolling` (mounted in `Canvas.tsx`) refetches the open board every 3 seconds and when the tab becomes visible. Only items are polled, not the boards list, members, or trash.
+
+A response fetched before a local change would undo it on screen, so polling pauses while any mutation is pending or a pointer is down, and in-flight refetches are discarded when either begins (`cancelBoardRefetches`, wired into the `MutationCache` in `main.tsx`). **Every write to board items must therefore go through `useMutation`** and stay pending until the server has it; a bare API call is invisible to the pause.
+
+Don't use `refetchInterval` or `refetchOnWindowFocus` on the items query: they skip those checks.
 
 ## Skeleton cards
 

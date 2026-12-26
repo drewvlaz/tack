@@ -12,6 +12,7 @@ import {
 import { usePanForPanel } from '../../hooks/interaction/usePanForPanel';
 import { SelectionDragProvider } from '../../hooks/interaction/useSelectionDrag';
 import { useBoardItems } from '../../hooks/server/useBoardItems';
+import { useBoardPolling } from '../../hooks/server/useBoardPolling';
 import { useBoardRole } from '../../hooks/server/useBoards';
 import { getVisibleCanvasRect, rectsIntersect } from '../../lib/canvasMath';
 import { can, P } from '../../lib/permissions';
@@ -37,6 +38,7 @@ export default function Canvas() {
 function CanvasInner() {
   const activeBoardId = useBoardsStore((s) => s.activeBoardId);
   const { items, isLoading } = useBoardItems(activeBoardId);
+  useBoardPolling(activeBoardId);
   const rightWidth = useRailsStore((s) => s.rightWidth);
   const leftCollapsed = useRailsStore((s) => s.leftCollapsed);
   const leftWidth = useRailsStore((s) => s.leftWidth);

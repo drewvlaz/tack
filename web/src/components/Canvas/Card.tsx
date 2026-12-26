@@ -1,10 +1,11 @@
-import { motion, useMotionValue, useSpring } from 'framer-motion';
+import { motion, useSpring } from 'framer-motion';
 import { forwardRef, useCallback, useMemo, useRef } from 'react';
 import type { ImageRotation } from '../../api/items';
 import { spring } from '../../config';
 import { useCardGesture } from '../../hooks/interaction/useCardGesture';
 import { useCardResize } from '../../hooks/interaction/useCardResize';
 import { useRegisterDragTarget } from '../../hooks/interaction/useSelectionDrag';
+import { useSyncedMotionValue } from '../../hooks/interaction/useSyncedMotionValue';
 import { useCardImage } from '../../hooks/useCardImage';
 
 type CardProps = {
@@ -12,8 +13,8 @@ type CardProps = {
   title: string;
   imageUrl: string;
   imageRotation?: ImageRotation;
-  initialX?: number;
-  initialY?: number;
+  savedX?: number;
+  savedY?: number;
   width: number;
   height: number;
   zIndex?: number;
@@ -52,8 +53,8 @@ export default function Card({
   title,
   imageUrl,
   imageRotation = 0,
-  initialX,
-  initialY,
+  savedX,
+  savedY,
   width,
   height,
   zIndex = 0,
@@ -69,8 +70,8 @@ export default function Card({
   onResizeEnd,
   interactionsEnabled = true,
 }: CardProps) {
-  const w = useMotionValue(width);
-  const h = useMotionValue(height);
+  const w = useSyncedMotionValue(width);
+  const h = useSyncedMotionValue(height);
   const springW = useSpring(w, spring.card);
   const springH = useSpring(h, spring.card);
 
@@ -81,8 +82,8 @@ export default function Card({
   });
 
   const { ref, x, y, springX, springY } = useCardGesture({
-    initialX,
-    initialY,
+    savedX,
+    savedY,
     getZoom,
     onTap: onTap ? () => onTap(lastTapModifiers.current) : undefined,
     onDragStart,

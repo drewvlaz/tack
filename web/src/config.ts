@@ -26,3 +26,5 @@ export const canvas = {
   dotColor: 'var(--canvas-dot)',
   background: 'var(--surface)',
 } as const;
+
+export const boardPollMs = 3000;

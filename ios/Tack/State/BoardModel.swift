@@ -46,7 +46,7 @@ final class BoardModel {
     }
 
     @discardableResult
-    func load() async -> Bool {
+    func load(showsErrors: Bool = true) async -> Bool {
         if phase != .loaded {
             phase = .loading
         }
@@ -58,7 +58,9 @@ final class BoardModel {
                 fetched = try await api.items(boardID: boardID)
             } while fetchedRevision != revision
             if queuedWrites == 0 {
-                items = fetched
+                if items != fetched {
+                    items = fetched
+                }
             } else {
                 shouldReload = true
             }
@@ -66,12 +68,21 @@ final class BoardModel {
             return true
         } catch {
             if isCancellation(error) { return false }
-            if phase == .loaded {
-                showMessage(userMessage(for: error))
-            } else {
+            if phase != .loaded {
                 phase = .failed(userMessage(for: error))
+            } else if showsErrors {
+                showMessage(userMessage(for: error))
             }
             return false
+        }
+    }
+
+    /// Picks up changes made on other devices, until the surrounding task is cancelled.
+    func poll(every interval: Duration = .seconds(3)) async {
+        while (try? await Task.sleep(for: interval)) != nil {
+            if phase == .loaded, queuedWrites == 0 {
+                await load(showsErrors: false)
+            }
         }
     }
 

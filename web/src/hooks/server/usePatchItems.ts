@@ -12,7 +12,7 @@ import { useBoardsStore } from '../../store/boards';
 // positions/sizes. The cache write in onMutate still matters: anything that
 // reads geometry from the query cache (marquee hit-testing, pan-for-panel,
 // lazy-load visibility) would otherwise see pre-drag rects. No rollback on
-// error: the cards' motion values stay put, so the cache should too.
+// error: the next poll restores the server's positions.
 export function usePatchItems() {
   const queryClient = useQueryClient();
 

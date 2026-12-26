@@ -5,6 +5,7 @@ import {
   rectContains,
   rectsIntersect,
   screenToCanvas,
+  zIndexToFront,
 } from './canvasMath';
 
 describe('screenToCanvas', () => {
@@ -182,5 +183,26 @@ describe('rectContains', () => {
   it('zero-area marquee contains nothing with non-zero area', () => {
     const zero = { x: 50, y: 50, width: 0, height: 0 };
     expect(rectContains(zero, { x: 25, y: 25, width: 10, height: 10 })).toBe(false);
+  });
+});
+
+describe('zIndexToFront', () => {
+  const items = [
+    { id: 'a', zIndex: 1 },
+    { id: 'b', zIndex: 5 },
+    { id: 'c', zIndex: 5 },
+  ];
+
+  it('goes above every other item', () => {
+    expect(zIndexToFront('a', items)).toBe(6);
+  });
+
+  it('breaks a tie for the top', () => {
+    expect(zIndexToFront('b', items)).toBe(6);
+  });
+
+  it('returns null when already on top or missing', () => {
+    expect(zIndexToFront('b', items.slice(0, 2))).toBeNull();
+    expect(zIndexToFront('missing', items)).toBeNull();
   });
 });

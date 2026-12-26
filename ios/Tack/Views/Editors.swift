@@ -72,10 +72,10 @@ struct AddLinkSheet: View {
 
 struct NoteSheet: View {
     let title: String
-    let original: String
     let onSave: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var original: String
     @State private var content: String
     @State private var isSaving = false
     @State private var error: String?
@@ -84,7 +84,7 @@ struct NoteSheet: View {
     init(title: String, content: String = "", onSave: @escaping (String) async throws -> Void) {
         self.title = title
         self.onSave = onSave
-        original = content
+        _original = State(initialValue: content)
         _content = State(initialValue: content)
     }
 

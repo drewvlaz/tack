@@ -101,3 +101,20 @@ export function rectContains(outer: Rect, inner: Rect): boolean {
     inner.y + inner.height <= outer.y + outer.height
   );
 }
+
+// The z-index that puts `id` above every other item, or null if it is already
+// on top or missing.
+export function zIndexToFront(
+  id: string,
+  items: ReadonlyArray<{ id: string; zIndex: number }>,
+): number | null {
+  const self = items.find((i) => i.id === id);
+  if (!self) {
+    return null;
+  }
+  const othersMax = Math.max(
+    0,
+    ...items.filter((i) => i.id !== id).map((i) => i.zIndex),
+  );
+  return self.zIndex > othersMax ? null : othersMax + 1;
+}

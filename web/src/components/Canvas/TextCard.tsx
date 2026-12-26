@@ -1,6 +1,5 @@
 import {
   motion,
-  useMotionValue,
   useSpring,
   useTransform,
   type MotionValue,
@@ -9,6 +8,7 @@ import { forwardRef, useCallback, useRef, useState } from 'react';
 import { spring } from '../../config';
 import { useCardGesture } from '../../hooks/interaction/useCardGesture';
 import { useCardResize } from '../../hooks/interaction/useCardResize';
+import { useSyncedMotionValue } from '../../hooks/interaction/useSyncedMotionValue';
 
 // Maps the persisted `textColorToken` to a Tailwind class backed by the
 // design tokens in index.css. Add new tokens here when the picker exposes
@@ -89,6 +89,7 @@ export default function TextCard({
 }: TextCardProps) {
   const [editing, setEditing] = useState(() => canEdit && autoEditOnMount);
   const [draft, setDraft] = useState(content);
+  const [contentBeforeEdit, setContentBeforeEdit] = useState(content);
   const cancellingRef = useRef(false);
   const lastTapMods = useRef({
     shiftKey: false,
@@ -100,16 +101,16 @@ export default function TextCard({
   // disabled while editing so clicks inside the textarea don't capture
   // pointer-down as drag start.
   const { ref, x, y, springX, springY } = useCardGesture({
-    initialX: xProp,
-    initialY: yProp,
+    savedX: xProp,
+    savedY: yProp,
     getZoom,
     onTap: onTap ? () => onTap(lastTapMods.current) : undefined,
     onDragEnd,
     dragEnabled: canEdit && !editing,
   });
 
-  const w = useMotionValue(width);
-  const h = useMotionValue(height);
+  const w = useSyncedMotionValue(width);
+  const h = useSyncedMotionValue(height);
   const springW = useSpring(w, spring.card);
   const springH = useSpring(h, spring.card);
 
@@ -153,6 +154,7 @@ export default function TextCard({
       return;
     }
     setDraft(content);
+    setContentBeforeEdit(content);
     setEditing(true);
   }, [canEdit, content]);
 
@@ -162,10 +164,10 @@ export default function TextCard({
       return;
     }
     setEditing(false);
-    if (draft !== content) {
+    if (draft !== contentBeforeEdit) {
       onCommit?.(draft);
     }
-  }, [draft, content, onCommit]);
+  }, [draft, contentBeforeEdit, onCommit]);
 
   const cancel = useCallback(() => {
     cancellingRef.current = true;

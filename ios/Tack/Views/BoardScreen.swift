@@ -56,6 +56,7 @@ private struct BoardView: View {
     @Binding var showsBoards: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var canvas: CanvasController
     @State private var path: [String] = []
     @State private var sheet: Sheet?
@@ -110,6 +111,11 @@ private struct BoardView: View {
             Text(pending.url)
         }
         .task { await model.load() }
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                await model.poll()
+            }
+        }
     }
 
     @ViewBuilder

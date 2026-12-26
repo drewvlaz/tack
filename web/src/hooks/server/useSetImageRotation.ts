@@ -1,4 +1,8 @@
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { setImageRotation, type ImageRotation } from '../../api/items';
 import type { CanvasItem } from '../../lib/trpc';
@@ -67,6 +71,10 @@ function writeImageRotation(
 export function useSetImageRotation() {
   const queryClient = useQueryClient();
   const [inFlight, setInFlight] = useState(0);
+  // Registers the queue as a pending mutation so polling pauses until it drains.
+  const { mutate: trackQueue } = useMutation({
+    mutationFn: (drained: Promise<void>) => drained,
+  });
 
   const mutate = useCallback(
     ({ id, imageId, rotation, boardId }: Args) => {
@@ -91,7 +99,7 @@ export function useSetImageRotation() {
       queues.set(key, entry);
       setInFlight((n) => n + 1);
 
-      void (async () => {
+      const drained = (async () => {
         let target: ImageRotation | null = rotation;
         try {
           while (target !== null) {
@@ -122,8 +130,9 @@ export function useSetImageRotation() {
           setInFlight((n) => Math.max(0, n - 1));
         }
       })();
+      trackQueue(drained);
     },
-    [queryClient],
+    [queryClient, trackQueue],
   );
 
   return { mutate, isPending: inFlight > 0 };

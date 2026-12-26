@@ -94,6 +94,30 @@ struct BoardModelTests {
         #expect(messages == ["Something went wrong."])
     }
 
+    @Test func pollingPicksUpChangesFromOtherDevices() async throws {
+        let model = try await loadedBoard()
+        let polling = Task { await model.poll(every: .milliseconds(10)) }
+        defer { polling.cancel() }
+        StubServer.items = Data(#"{"result":{"data":[]}}"#.utf8)
+        for _ in 0..<200 where !model.items.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.items.isEmpty)
+    }
+
+    @Test func pollingFailuresStayQuiet() async throws {
+        var messages: [String] = []
+        let model = try await loadedBoard { messages.append($0) }
+        StubServer.readsSucceed = false
+        let polling = Task { await model.poll(every: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(200))
+        polling.cancel()
+        await polling.value
+        #expect(messages.isEmpty)
+        #expect(!model.items.isEmpty)
+        #expect(model.phase == .loaded)
+    }
+
     @Test func movingACardSavesItOnTopOfTheOthers() async throws {
         StubServer.writesSucceed = true
         let model = try await loadedBoard()

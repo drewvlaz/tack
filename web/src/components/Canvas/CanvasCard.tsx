@@ -6,9 +6,9 @@ import { useBoardRole } from '../../hooks/server/useBoards';
 import { usePatchItems } from '../../hooks/server/usePatchItems';
 import { usePatchTextItem } from '../../hooks/server/usePatchTextItem';
 import { resolveImageUrl } from '../../lib/api';
+import { zIndexToFront } from '../../lib/canvasMath';
 import { can, P } from '../../lib/permissions';
 import type { CanvasItem, RealItem, SkeletonItem } from '../../lib/trpc';
-import { useCanvasStore } from '../../store/canvas';
 import { useSelectionStore } from '../../store/selection';
 import { useTextEditStore } from '../../store/textEdit';
 import Card from './Card';
@@ -72,8 +72,8 @@ function SkeletonCanvasCard({
       id={item.tempId}
       title=""
       imageUrl=""
-      initialX={item.x}
-      initialY={item.y}
+      savedX={item.x}
+      savedY={item.y}
       width={item.width}
       height={item.height}
       zIndex={item.zIndex}
@@ -206,8 +206,6 @@ function RealCanvasCard({
   const queryClient = useQueryClient();
   const patchItems = usePatchItems();
   const selectionDrag = useSelectionDrag();
-  const bringToFront = useCanvasStore((s) => s.bringToFront);
-  const zOverride = useCanvasStore((s) => s.zIndices[item.id]);
   const role = useBoardRole(activeBoardId);
   const canEdit = can(role, P.BoardEdit);
 
@@ -246,11 +244,11 @@ function RealCanvasCard({
         'items',
       ]) ?? [];
     const realItems = all.filter((i): i is RealItem => i.state === 'real');
-    const newZ = bringToFront(id, realItems);
+    const newZ = zIndexToFront(id, realItems);
     if (newZ !== null) {
       patchItems.mutate([{ id, patch: { zIndex: newZ } }]);
     }
-  }, [queryClient, activeBoardId, bringToFront, patchItems, id]);
+  }, [queryClient, activeBoardId, patchItems, id]);
 
   // Selection-aware drag decisions live here, not in the gesture. For
   // modifier-held gestures (Shift / Cmd / Ctrl), do nothing on drag-start —
@@ -303,18 +301,18 @@ function RealCanvasCard({
       title={item.title ?? ''}
       imageUrl={resolveImageUrl(item.images[0]?.url) ?? ''}
       imageRotation={item.images[0]?.rotation ?? 0}
-      initialX={item.x}
-      initialY={item.y}
+      savedX={item.x}
+      savedY={item.y}
       width={item.width}
       height={item.height}
-      zIndex={zOverride ?? item.zIndex}
+      zIndex={item.zIndex}
       initiallyVisible={initiallyVisible}
       isSelected={isSelected}
       getZoom={getZoom}
       onTap={handleTap}
       // Omitted when in-group so pointerdown doesn't pop the dragged card
       // out of the group's z-order.
-      onBringToFront={inGroup ? undefined : handleBringToFront}
+      onBringToFront={inGroup || !canEdit ? undefined : handleBringToFront}
       onDragStart={canEdit ? handleDragStart : undefined}
       onDragMove={canEdit ? handleDragMove : undefined}
       onDragEnd={canEdit ? handleDragEnd : undefined}

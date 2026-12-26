@@ -1,15 +1,16 @@
 import { useDrag } from '@use-gesture/react';
-import { useMotionValue, useSpring } from 'framer-motion';
+import { useSpring } from 'framer-motion';
 import { useRef } from 'react';
 import { spring } from '../../config';
+import { useSyncedMotionValue } from './useSyncedMotionValue';
 
 // Generic draggable-with-springs gesture. Owns the position motion values and
 // runs the spring chain, but knows nothing about selection, grouping, or
 // what the caller does with the deltas. Compose with higher-level adapters
 // (e.g. CanvasCard) to add selection-aware behavior on top.
 type Options = {
-  initialX?: number;
-  initialY?: number;
+  savedX?: number;
+  savedY?: number;
   getZoom?: () => number;
   onTap?: () => void;
   // Fires on the first pointer-move of a drag (after use-gesture's tap
@@ -35,8 +36,8 @@ type Options = {
 };
 
 export function useCardGesture({
-  initialX = 0,
-  initialY = 0,
+  savedX = 0,
+  savedY = 0,
   getZoom = () => 1,
   onTap,
   onDragStart,
@@ -46,8 +47,8 @@ export function useCardGesture({
 }: Options) {
   const ref = useRef<HTMLDivElement>(null);
 
-  const x = useMotionValue(initialX);
-  const y = useMotionValue(initialY);
+  const x = useSyncedMotionValue(savedX);
+  const y = useSyncedMotionValue(savedY);
   const springX = useSpring(x, spring.card);
   const springY = useSpring(y, spring.card);
 

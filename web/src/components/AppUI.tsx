@@ -64,6 +64,7 @@ export default function AppUI() {
 
   function handleConfirmDelete() {
     if (selectionCount === 0) {
+      setConfirmDeleteOpen(false);
       return;
     }
     deleteItems.mutate([...selectionIds], {

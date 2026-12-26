@@ -4,7 +4,6 @@ import { parseFromHtml, parseUrl } from '../../api/parse';
 import { describeAddItemError } from '../../lib/errors';
 import { log } from '../../lib/log';
 import type { CanvasItem, SkeletonItem } from '../../lib/trpc';
-import { useCanvasStore } from '../../store/canvas';
 import { useToastsStore } from '../../store/toasts';
 
 type AddItemArgs = {
@@ -49,14 +48,7 @@ export function useAddItem() {
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<CanvasItem[]>(queryKey);
 
-      // Drop optimistically on top: max of persisted zIndex and any local
-      // bringToFront overrides the user has applied this session.
-      const zIndices = useCanvasStore.getState().zIndices;
-      const maxZ = (previous ?? []).reduce((acc, item) => {
-        const z =
-          item.state === 'real' ? (zIndices[item.id] ?? item.zIndex) : item.zIndex;
-        return z > acc ? z : acc;
-      }, 0);
+      const maxZ = Math.max(0, ...(previous ?? []).map((i) => i.zIndex));
 
       const skeleton: SkeletonItem = {
         state: 'skeleton',
@@ -77,7 +69,7 @@ export function useAddItem() {
       return { previous, tempId: skeleton.tempId, boardId };
     },
 
-    onSuccess: (newItem, _vars, ctx) => {
+    onSuccess: async (newItem, _vars, ctx) => {
       if (!ctx) {
         return;
       }
@@ -104,7 +96,10 @@ export function useAddItem() {
       );
 
       if (x !== newItem.x || y !== newItem.y) {
-        patchBoardItems([{ id: newItem.id, patch: { x, y } }]).catch(() => {});
+        // Awaited so polling stays paused until the server has the position.
+        await patchBoardItems([{ id: newItem.id, patch: { x, y } }]).catch(
+          () => {},
+        );
       }
     },
 
