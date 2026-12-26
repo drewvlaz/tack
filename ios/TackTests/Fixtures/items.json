@@ -1,0 +1,127 @@
+{
+  "result": {
+    "data": [
+      {
+        "id": "bi-1",
+        "addedAt": 1749168000,
+        "addedBy": "user-dev",
+        "updatedAt": 1749168000,
+        "x": 80,
+        "y": 80,
+        "width": 220,
+        "height": 280,
+        "zIndex": 0,
+        "tags": [],
+        "kind": "product",
+        "title": "Linen Overshirt",
+        "brand": "Studio Nicholson",
+        "description": "A relaxed overshirt in midweight linen.\n\nGarment dyed.",
+        "price": 128,
+        "currency": "USD",
+        "overriddenFields": [],
+        "details": [
+          {
+            "label": "Material",
+            "value": "100% linen"
+          },
+          {
+            "label": "Fit",
+            "value": "Relaxed"
+          }
+        ],
+        "sourceUrl": "https://example.com/linen-overshirt",
+        "images": [
+          {
+            "id": "img-1",
+            "url": "/api/images/items/user-dev/img-1.jpg",
+            "rotation": 0
+          },
+          {
+            "id": "img-1b",
+            "url": "/api/images/items/user-dev/img-4.jpg",
+            "rotation": 0
+          },
+          {
+            "id": "img-1c",
+            "url": "/api/images/items/user-dev/img-3.jpg",
+            "rotation": 0
+          }
+        ]
+      },
+      {
+        "id": "bi-2",
+        "addedAt": 1749168000,
+        "addedBy": "user-dev",
+        "updatedAt": 1749168000,
+        "x": 340,
+        "y": 120,
+        "width": 220,
+        "height": 400,
+        "zIndex": 0,
+        "tags": [],
+        "kind": "product",
+        "title": "Wide-Leg Trousers",
+        "brand": null,
+        "description": null,
+        "price": 215,
+        "currency": "USD",
+        "overriddenFields": [],
+        "details": [],
+        "sourceUrl": "https://example.com/wide-leg-trousers",
+        "images": [
+          {
+            "id": "img-2",
+            "url": "/api/images/items/user-dev/img-2.jpg",
+            "rotation": 0
+          }
+        ]
+      },
+      {
+        "id": "bi-3",
+        "addedAt": 1749168000,
+        "addedBy": "user-dev",
+        "updatedAt": 1749168000,
+        "x": 600,
+        "y": 60,
+        "width": 220,
+        "height": 400,
+        "zIndex": 0,
+        "tags": [],
+        "kind": "product",
+        "title": "Leather Tote",
+        "brand": null,
+        "description": null,
+        "price": 340,
+        "currency": "USD",
+        "overriddenFields": [],
+        "details": [],
+        "sourceUrl": "https://example.com/leather-tote",
+        "images": [
+          {
+            "id": "img-3",
+            "url": "/api/images/items/user-dev/img-3.jpg",
+            "rotation": 0
+          }
+        ]
+      },
+      {
+        "id": "bi-text-1",
+        "addedAt": 1749168000,
+        "addedBy": "user-dev",
+        "updatedAt": 1749168000,
+        "x": 420,
+        "y": 540,
+        "width": 320,
+        "height": 80,
+        "zIndex": 1,
+        "tags": [],
+        "kind": "text",
+        "textContent": "autumn palette",
+        "textFontSize": 28,
+        "textWeight": 600,
+        "textColorToken": "fg",
+        "textAlign": "left"
+      }
+    ]
+  }
+}

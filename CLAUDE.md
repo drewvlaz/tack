@@ -2,7 +2,7 @@
 
 Personal moodboard web app for assembling clothing purchases on a free-form canvas. Paste a product URL → AI extracts metadata + images → draggable card appears on a pannable/zoomable canvas. Interaction feel (spring physics, expand-to-focus, low-latency drag) is a first-class goal, not a polish item.
 
-See also: `web/CLAUDE.md`, `worker/CLAUDE.md`.
+See also: `web/CLAUDE.md`, `worker/CLAUDE.md`, `ios/CLAUDE.md`.
 
 ## Layout
 
@@ -11,6 +11,7 @@ pnpm workspaces monorepo. Workspaces listed in `pnpm-workspace.yaml`.
 ```
 web/      React 19 + Vite frontend
 worker/   Hono + tRPC on Cloudflare Workers (D1, R2, Anthropic API)
+ios/      SwiftUI iPhone client (XcodeGen; not a pnpm workspace)
 ```
 
 ## Package manager
@@ -102,7 +103,7 @@ Treat `CLAUDE.md` (this file), `web/CLAUDE.md`, `worker/CLAUDE.md`, and `README.
 - **Trigger.** A new architectural rule, layering invariant, atomicity boundary, deployment script, env binding, table relationship, parsing-pipeline stage/scoring source, or any other behavior the docs already spell out. Renames of files/functions/types referenced in the docs count too.
 - **What to do.** Find the section that names the thing you changed (`rg -n '<symbol>' CLAUDE.md web/CLAUDE.md worker/CLAUDE.md README.md`) and edit it. If a numbered/bulleted list is now wrong, fix the right bullet — don't tack on a "Note:" at the bottom. New behavior usually goes inside an existing section; only add a new section when the existing structure has no home for it.
 - **What NOT to do.** Don't leave dead pointers (renamed functions, deleted scopes, removed scripts). Don't restate what the code already shows ("`foo(bar)` calls `bar`") — the docs are for the WHY, the invariants, and the non-obvious load-bearing details. Don't write a CHANGELOG entry; the doc reflects current state.
-- **Where each lives.** Architectural invariants and cross-workspace concerns → this file. Frontend layering, store/api/hook split, design tokens → `web/CLAUDE.md`. Service rules, atomicity boundaries, parsing flow, DB/migrations → `worker/CLAUDE.md`. Public-facing summary → `README.md`. When a fact lives in two places (e.g. "Anthropic Claude Haiku" model id), update both.
+- **Where each lives.** Architectural invariants and cross-workspace concerns → this file. Frontend layering, store/api/hook split, design tokens → `web/CLAUDE.md`. The iPhone app → `ios/CLAUDE.md`. Service rules, atomicity boundaries, parsing flow, DB/migrations → `worker/CLAUDE.md`. Public-facing summary → `README.md`. When a fact lives in two places (e.g. "Anthropic Claude Haiku" model id), update both.
 - **Verification.** After the doc edit, search for the thing's old name — if anything still references it, fix that too.
 
 If you're about to ship a refactor or a new feature and the docs above haven't been touched, pause and ask whether they should be — the answer is usually yes.
@@ -126,6 +127,7 @@ These are load-bearing — break them and the layering collapses.
 - All non-trivial logic lives in `services/`. Services take `Db` (drizzle) as a parameter — they don't import the request context.
 - Image bytes never go through tRPC. They stream from R2 via the Hono route `GET /api/images/*`. The frontend resolves `/api/...` URLs against `VITE_API_URL` in `web/src/lib/api.ts:resolveImageUrl`.
 - The `AppRouter` type is imported by the frontend from `../../../worker/src/router` to get end-to-end types — keep that path working.
+- The iOS app calls the same procedures over plain HTTP with handwritten models, so **changing a procedure's name, input, or output can break it without a compile error**. Update `ios/Tack/API/` and its fixtures in the same change (see `ios/CLAUDE.md`).
 
 ## Portability / cloud lock-in
 
@@ -218,6 +220,7 @@ Worker has a vitest suite under `worker/test/` (`pnpm test:worker` or root `pnpm
 - Done: auth, deploy scaffolding (staging + production envs in `worker/wrangler.toml` and `web/.env.*`, deploy scripts).
 - Done: multi-board UI (`BoardsSidebar.tsx`, `BoardSettings/`, rename/delete/invite/members hooks).
 - Done: tags (`board_item_tags`; bulk `addTags`/`removeTags`/`listTags` on the boards router; `TagEditor` in the SidePanel).
+- Done: iPhone app (`ios/`) — two-column grid, add by link, item editing, tags, notes, trash, board switching.
 
 **Roadmap, rough priority:**
 
@@ -230,7 +233,7 @@ Worker has a vitest suite under `worker/test/` (`pnpm test:worker` or root `pnpm
 7. **Outfit groups** — explicit "these items go together" lasso/set.
 8. **Image upload** — own photos for inspiration; schema already has `item_images`, needs UI + R2 upload route.
 9. **Size/fit metadata** — per-item size, per-user "what I wear in brand X". Clothing-specific differentiator.
-10. **Mobile / touch view** — canvas is mouse-first; likely a feed IA on phone, not the canvas.
+10. **iPhone app follow-ups** — share extension (Safari → Tack, can send rendered HTML to `parseFromHtml`), invites and member management.
 11. **Export** — PDF / image of a board.
 12. **Bulk URL paste** — multi-URL textarea.
 13. **Comments / notes** — per-card; pairs with collab.

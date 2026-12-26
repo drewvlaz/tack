@@ -1,0 +1,25 @@
+{
+  "result": {
+    "data": {
+      "title": "Allbirds Men's Shoes | Shop Sustainable Footwear for Men",
+      "brand": "Allbirds",
+      "description": "Made with sustainable, natural materials, Allbirds are shoes you will feel good in, and good about. Shop sustainable men's shoes in Tree or Wool.",
+      "price": null,
+      "currency": null,
+      "details": [],
+      "images": [
+        {
+          "kind": "r2",
+          "key": "items/user-dev/pABZbtGxtSycy9IfACPOe",
+          "sourceUrl": "https://www.allbirds.com/cdn/shop/files/26Q1_Collections-Header_Desktop_16x9_Shoes_Men_77be71ad-9ef5-4b32-a289-9644a65eda10.jpg?v=1773874480&width=2840"
+        },
+        {
+          "kind": "r2",
+          "key": "items/user-dev/AAjWZr2VgNIeg1ImbEWSf",
+          "sourceUrl": "https://www.allbirds.com/cdn/shop/files/A12013_25Q3_Wool_Runner_NZ_Natural_Black_Blizzard_Sole_PDP_LEFT.png?v=1753733748&width=1024"
+        }
+      ],
+      "warnings": ["claude_failed"]
+    }
+  }
+}

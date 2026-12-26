@@ -33,6 +33,7 @@ pnpm workspaces monorepo.
 ```
 web/      React frontend
 worker/   Hono + tRPC backend on Cloudflare Workers
+ios/      SwiftUI iPhone app (see ios/CLAUDE.md to run it)
 ```
 
 The frontend imports `AppRouter` from `worker/src/router` for end-to-end types — keep that path working. Each workspace has its own `CLAUDE.md` with layering rules and conventions; `CLAUDE.md` at the root has the architectural invariants.

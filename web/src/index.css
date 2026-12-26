@@ -8,6 +8,8 @@
  * Color tokens must be defined in BOTH :root and .dark so dark mode keeps
  * working. Non-color tokens live in :root only.
  *
+ * The iPhone app copies these values in ios/Tack/Theme.swift; change both.
+ *
  * See web/CLAUDE.md ("Design system") and the frontend-design skill for
  * usage rules and a11y requirements (contrast, focus-visible, etc.). */
 

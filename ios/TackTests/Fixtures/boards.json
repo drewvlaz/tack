@@ -1,0 +1,12 @@
+{
+  "result": {
+    "data": [
+      {
+        "id": "board-1",
+        "name": "My Moodboard",
+        "createdAt": 1749168000,
+        "role": "owner"
+      }
+    ]
+  }
+}

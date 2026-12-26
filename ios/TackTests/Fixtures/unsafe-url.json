@@ -1,0 +1,11 @@
+{
+  "error": {
+    "message": "[\n  {\n    \"code\": \"custom\",\n    \"path\": [\n      \"url\"\n    ],\n    \"message\": \"unsafe or invalid url\"\n  }\n]",
+    "code": -32600,
+    "data": {
+      "code": "BAD_REQUEST",
+      "httpStatus": 400,
+      "path": "parseUrl"
+    }
+  }
+}

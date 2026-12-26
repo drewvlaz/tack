@@ -1,0 +1,46 @@
+name: Tack
+options:
+  bundleIdPrefix: com.drewvlaz
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Tack:
+    type: application
+    platform: iOS
+    sources: [Tack]
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: Tack
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drewvlaz.tack
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  TackTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [TackTests]
+    dependencies:
+      - target: Tack
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Tack:
+    build:
+      targets:
+        Tack: all
+        TackTests: [test]
+    test:
+      targets: [TackTests]
