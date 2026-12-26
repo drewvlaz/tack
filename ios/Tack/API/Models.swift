@@ -51,7 +51,7 @@ struct TextNote: Decodable, Equatable {
     }
 
     var textContent: String
-    let textFontSize: Double?
+    var textFontSize: Double?
     let textWeight: Double?
     let textColorToken: String?
     let textAlign: Alignment?
@@ -67,13 +67,23 @@ struct BoardItem: Decodable, Identifiable, Equatable {
     let id: String
     let addedAt: Date
     let updatedAt: Date
-    let x: Double
-    let y: Double
-    let width: Double
-    let height: Double
-    let zIndex: Double
+    var x: Double
+    var y: Double
+    var width: Double
+    var height: Double
+    var zIndex: Double
     var tags: [String]
     var content: Content
+
+    var frame: CGRect {
+        get { CGRect(x: x, y: y, width: width, height: height) }
+        set {
+            x = newValue.minX
+            y = newValue.minY
+            width = newValue.width
+            height = newValue.height
+        }
+    }
 
     var product: Product? {
         if case .product(let product) = content { product } else { nil }

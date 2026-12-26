@@ -110,6 +110,24 @@ extension APIClient {
         )
     }
 
+    func place(id: String, frame: CGRect, zIndex: Double) async throws {
+        struct Placement: Encodable {
+            let x: Double
+            let y: Double
+            let width: Double
+            let height: Double
+            let zIndex: Double
+        }
+        let placement = Placement(
+            x: frame.minX, y: frame.minY, width: frame.width, height: frame.height, zIndex: zIndex
+        )
+        try await mutate("boards.patchItem", PatchInput(id: id, patch: placement))
+    }
+
+    func patchText(id: String, fontSize: Double) async throws {
+        try await mutate("boards.patchTextItem", PatchInput(id: id, patch: ["fontSize": fontSize]))
+    }
+
     func patchText(id: String, content: String) async throws {
         try await mutate("boards.patchTextItem", PatchInput(id: id, patch: ["content": content]))
     }

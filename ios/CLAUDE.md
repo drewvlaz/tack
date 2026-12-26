@@ -24,6 +24,7 @@ xcodebuild -project Tack.xcodeproj -scheme Tack -destination 'platform=iOS Simul
 - `Tack/API/` — `APIClient` (transport), `TackAPI` (one method per procedure), `Models` (wire types).
 - `Tack/State/` — `AppModel` (session, toasts), `BoardList`, `BoardModel` (one board's items and every write to them), `ProductDraft` (edit-form validation and diffing).
 - `Tack/Views/` — SwiftUI screens, with shared pieces in `Components.swift`. Views never call `APIClient` directly; they go through the state models.
+- `Tack/Views/Canvas/` — `CanvasController` (viewport and gestures), `BoardCanvas` (drawing), `CanvasGeometry` (coordinate math). A transparent `UIScrollView` covers the SwiftUI cards and supplies panning, momentum, and zoom, so touches on the canvas are handled in the controller, not by SwiftUI gestures on cards.
 - `Tack/Theme.swift` — colors, radii, and springs copied from `web/src/index.css` and `web/src/config.ts`. Change both together.
 
 ## Talking to the worker
@@ -39,7 +40,9 @@ The wire types are handwritten, so nothing fails to compile when a procedure cha
 
 ## Behavior to preserve
 
-- **Closing an item never moves the board.** The grid keeps its exact scroll position, and doesn't reload on return.
+- **The board is the same free-form canvas as the web.** Cards sit at their saved position, size, and stacking order, so a move on either client shows up on the other.
+- **Closing an item never moves the board.** Each board also remembers its last view between launches.
+- **A swipe always pans; holding a card picks it up.** On a phone most touches land on a card, so dragging on contact would rearrange the board by accident. A held card stays selected, and then drags immediately and shows corner handles for resizing.
 - **Writes to a board run one at a time** (`BoardModel.enqueue`), so rapid edits reach the server in order. If any fail, only the failed changes are undone, then the board reloads. Parsing a page is slow and stays outside the queue.
-- **New items go below the lowest card** on the shared canvas, so they never cover anything on the web.
+- **New items land in the middle of the current view**, stepped diagonally so they don't exactly cover each other. A link that fails stays on the board with a retry.
 - Viewers see no editing controls. The server enforces this; the app only hides them.

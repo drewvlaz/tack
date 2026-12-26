@@ -25,16 +25,6 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-struct PressableCardStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(Theme.cardSpring, value: configuration.isPressed)
-    }
-}
-
 struct LabeledField<Field: View, Accessory: View>: View {
     let label: String
     var error: String?

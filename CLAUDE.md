@@ -220,7 +220,7 @@ Worker has a vitest suite under `worker/test/` (`pnpm test:worker` or root `pnpm
 - Done: auth, deploy scaffolding (staging + production envs in `worker/wrangler.toml` and `web/.env.*`, deploy scripts).
 - Done: multi-board UI (`BoardsSidebar.tsx`, `BoardSettings/`, rename/delete/invite/members hooks).
 - Done: tags (`board_item_tags`; bulk `addTags`/`removeTags`/`listTags` on the boards router; `TagEditor` in the SidePanel).
-- Done: iPhone app (`ios/`) — two-column grid, add by link, item editing, tags, notes, trash, board switching.
+- Done: iPhone app (`ios/`) — free-form canvas (pan, zoom, move, resize), add by link, item editing, tags, notes, trash, board switching.
 
 **Roadmap, rough priority:**
 
@@ -233,7 +233,7 @@ Worker has a vitest suite under `worker/test/` (`pnpm test:worker` or root `pnpm
 7. **Outfit groups** — explicit "these items go together" lasso/set.
 8. **Image upload** — own photos for inspiration; schema already has `item_images`, needs UI + R2 upload route.
 9. **Size/fit metadata** — per-item size, per-user "what I wear in brand X". Clothing-specific differentiator.
-10. **iPhone app follow-ups** — share extension (Safari → Tack, can send rendered HTML to `parseFromHtml`), invites and member management.
+10. **iPhone app follow-ups** — share extension (Safari → Tack, can send rendered HTML to `parseFromHtml`), invites and member management, moving several cards at once.
 11. **Export** — PDF / image of a board.
 12. **Bulk URL paste** — multi-URL textarea.
 13. **Comments / notes** — per-card; pairs with collab.

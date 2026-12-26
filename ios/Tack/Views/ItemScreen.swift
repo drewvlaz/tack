@@ -35,7 +35,9 @@ struct ItemScreen: View {
                         if let product = item.product {
                             ProductEditor(itemID: itemID, product: product, model: model)
                         } else {
-                            NoteSheet(model: model, note: item)
+                            NoteSheet(title: "Edit note", content: item.text?.textContent ?? "") {
+                                try await model.updateText(itemID, content: $0)
+                            }
                         }
                     }
                     .modifier(ToastOverlay())

@@ -3,6 +3,8 @@ import Foundation
 struct PendingAdd: Identifiable, Equatable {
     let id = UUID()
     let url: String
+    let frame: CGRect
+    var error: String?
 }
 
 @Observable
@@ -12,6 +14,11 @@ final class BoardModel {
     private(set) var pendingAdds: [PendingAdd] = []
     private(set) var refreshingIDs: Set<String> = []
     private(set) var phase = LoadPhase.loading
+
+    // The worker gives new items these sizes.
+    private static let newProductSize = CGSize(width: 220, height: 400)
+    private static let newTextSize = CGSize(width: 240, height: 80)
+    private static let cascadeStep: CGFloat = 24
 
     private typealias Change = (inout [BoardItem]) -> Void
 
@@ -30,10 +37,8 @@ final class BoardModel {
         self.showMessage = showMessage
     }
 
-    var newestFirst: [BoardItem] {
-        items
-            .filter { $0.content != .unsupported }
-            .sorted { ($0.addedAt, $0.zIndex) > ($1.addedAt, $1.zIndex) }
+    var visibleItems: [BoardItem] {
+        items.filter { $0.content != .unsupported }
     }
 
     func item(_ id: String) -> BoardItem? {
@@ -72,40 +77,90 @@ final class BoardModel {
 
     // MARK: Adding
 
-    func addProduct(url: String) async {
-        let pending = PendingAdd(url: url)
-        pendingAdds.insert(pending, at: 0)
-        defer { pendingAdds.removeAll { $0.id == pending.id } }
-        do {
-            let parsed = try await api.parse(url: url)
-            _ = try await enqueue {
-                let product = NewProduct(url: url, parsed: parsed, at: Self.openPosition(below: self.items))
-                return try await self.api.addProduct(boardID: self.boardID, product)
-            } apply: { items, added in
-                items.append(added)
-            }.value
-        } catch {
-            showMessage(userMessage(for: error))
-        }
+    func addProduct(url: String, near center: CGPoint) async {
+        let frame = openFrame(size: Self.newProductSize, near: center)
+        let pending = PendingAdd(url: url, frame: frame)
+        pendingAdds.append(pending)
+        await finishAdding(pending)
     }
 
-    func addText(_ content: String) async throws {
+    func retryAdding(_ pending: PendingAdd) async {
+        setError(nil, on: pending)
+        await finishAdding(pending)
+    }
+
+    func discard(_ pending: PendingAdd) {
+        pendingAdds.removeAll { $0.id == pending.id }
+    }
+
+    func addText(_ content: String, near center: CGPoint) async throws {
+        let frame = openFrame(size: Self.newTextSize, near: center)
         _ = try await enqueue {
-            let position = Self.openPosition(below: self.items)
-            return try await self.api.addText(boardID: self.boardID, content: content, at: position)
+            try await self.api.addText(boardID: self.boardID, content: content, at: frame.origin)
         } apply: { items, added in
             items.append(added)
         }.value
     }
 
-    static func openPosition(below items: [BoardItem]) -> CGPoint {
-        guard let left = items.map(\.x).min(), let bottom = items.map({ $0.y + $0.height }).max() else {
-            return CGPoint(x: 80, y: 80)
+    private func finishAdding(_ pending: PendingAdd) async {
+        let backgroundTime = BackgroundTime()
+        defer { backgroundTime.end() }
+        do {
+            let parsed = try await api.parse(url: pending.url)
+            let product = NewProduct(url: pending.url, parsed: parsed, at: pending.frame.origin)
+            _ = try await enqueue {
+                try await self.api.addProduct(boardID: self.boardID, product)
+            } apply: { items, added in
+                items.append(added)
+            }.value
+            discard(pending)
+        } catch {
+            setError(userMessage(for: error), on: pending)
+            showMessage(userMessage(for: error))
         }
-        return CGPoint(x: left, y: bottom + 24)
+    }
+
+    private func setError(_ message: String?, on pending: PendingAdd) {
+        guard let index = pendingAdds.firstIndex(where: { $0.id == pending.id }) else { return }
+        pendingAdds[index].error = message
+    }
+
+    private func openFrame(size: CGSize, near center: CGPoint) -> CGRect {
+        let taken = items.map(\.frame.origin) + pendingAdds.map(\.frame.origin)
+        var frame = CGRect(
+            x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height
+        )
+        while taken.contains(where: { hypot($0.x - frame.minX, $0.y - frame.minY) < Self.cascadeStep / 2 }) {
+            frame = frame.offsetBy(dx: Self.cascadeStep, dy: Self.cascadeStep)
+        }
+        return frame
     }
 
     // MARK: Editing
+
+    @discardableResult
+    func place(_ id: String, in frame: CGRect) -> Task<Void, Never>? {
+        guard let item = item(id) else { return nil }
+        let highestOther = items.filter { $0.id != id }.map(\.zIndex).max() ?? 0
+        let zIndex = item.zIndex > highestOther ? item.zIndex : highestOther + 1
+        let fontSize = item.text.flatMap { text in
+            frame.size == item.frame.size ? nil : text.fontSize(resizing: item.frame.size, to: frame.size)
+        }
+        return optimistically { items in
+            items.update(id) { item in
+                item.frame = frame
+                item.zIndex = zIndex
+                guard let fontSize, var text = item.text else { return }
+                text.textFontSize = fontSize
+                item.content = .text(text)
+            }
+        } request: {
+            try await self.api.place(id: id, frame: frame, zIndex: zIndex)
+            if let fontSize {
+                try await self.api.patchText(id: id, fontSize: fontSize)
+            }
+        }
+    }
 
     func patchProduct(_ id: String, _ patch: ProductPatch) async throws -> BoardItem {
         try await enqueue {
@@ -153,7 +208,7 @@ final class BoardModel {
             }
         } request: {
             try await self.api.setRotation(id: id, imageID: imageID, rotation: rotation)
-        }
+        }.value
     }
 
     func setCover(_ id: String, imageID: String) async {
@@ -164,7 +219,7 @@ final class BoardModel {
             }
         } request: {
             try await self.api.setCover(id: id, imageID: imageID)
-        }
+        }.value
     }
 
     // MARK: Tags
@@ -180,7 +235,7 @@ final class BoardModel {
             items.update(id) { $0.tags = ($0.tags + [name]).sorted() }
         } request: {
             try await self.api.addTag(name, itemID: id)
-        }
+        }.value
     }
 
     func removeTag(_ name: String, from id: String) async {
@@ -188,7 +243,7 @@ final class BoardModel {
             items.update(id) { $0.tags.removeAll { $0 == name } }
         } request: {
             try await self.api.removeTag(name, itemID: id)
-        }
+        }.value
     }
 
     static func normalizeTag(_ raw: String) -> String {
@@ -202,7 +257,7 @@ final class BoardModel {
             items.removeAll { $0.id == id }
         } request: {
             try await self.api.trashItem(id: id)
-        }
+        }.value
     }
 
     func trashedItems() async throws -> [BoardItem] {
@@ -230,11 +285,14 @@ final class BoardModel {
     private func optimistically(
         _ change: @escaping Change,
         request: @escaping () async throws -> Void
-    ) async {
-        do {
-            try await enqueue(optimistic: change, request) { items, _ in change(&items) }.value
-        } catch {
-            showMessage(userMessage(for: error))
+    ) -> Task<Void, Never> {
+        let write = enqueue(optimistic: change, request) { items, _ in change(&items) }
+        return Task {
+            do {
+                try await write.value
+            } catch {
+                showMessage(userMessage(for: error))
+            }
         }
     }
 
@@ -252,6 +310,8 @@ final class BoardModel {
         revision += 1
         let previous = lastWrite
         let task = Task {
+            let backgroundTime = BackgroundTime()
+            defer { backgroundTime.end() }
             await previous?.value
             do {
                 let output = try await request()

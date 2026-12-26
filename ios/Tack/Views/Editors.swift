@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct AddLinkSheet: View {
-    let model: BoardModel
+    let add: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var link = ""
@@ -65,14 +65,15 @@ struct AddLinkSheet: View {
             Task { isFocused = true }
             return
         }
-        Task { await model.addProduct(url: url) }
+        add(url)
         dismiss()
     }
 }
 
 struct NoteSheet: View {
-    let model: BoardModel
-    let note: BoardItem?
+    let title: String
+    let original: String
+    let onSave: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var content: String
@@ -80,10 +81,11 @@ struct NoteSheet: View {
     @State private var error: String?
     @FocusState private var isFocused: Bool
 
-    init(model: BoardModel, note: BoardItem?) {
-        self.model = model
-        self.note = note
-        _content = State(initialValue: note?.text?.textContent ?? "")
+    init(title: String, content: String = "", onSave: @escaping (String) async throws -> Void) {
+        self.title = title
+        self.onSave = onSave
+        original = content
+        _content = State(initialValue: content)
     }
 
     var body: some View {
@@ -104,14 +106,14 @@ struct NoteSheet: View {
             }
             .padding(24)
             .background(Theme.surface)
-            .navigationTitle(note == nil ? "Add note" : "Edit note")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetToolbar(isSaving: isSaving, canSave: !content.trimmed.isEmpty, cancel: { dismiss() }, save: save)
             }
         }
         .presentationDetents([.medium, .large])
-        .interactiveDismissDisabled(isSaving || content != (note?.text?.textContent ?? ""))
+        .interactiveDismissDisabled(isSaving || content != original)
         .onAppear { isFocused = true }
     }
 
@@ -120,11 +122,7 @@ struct NoteSheet: View {
         error = nil
         Task {
             do {
-                if let note {
-                    try await model.updateText(note.id, content: content.trimmed)
-                } else {
-                    try await model.addText(content.trimmed)
-                }
+                try await onSave(content.trimmed)
                 dismiss()
             } catch {
                 self.error = userMessage(for: error)

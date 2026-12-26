@@ -60,21 +60,6 @@ struct ProductDraftTests {
 
 @MainActor
 struct BoardLogicTests {
-    @Test func newItemsGoBelowEverythingElse() throws {
-        #expect(BoardModel.openPosition(below: []) == CGPoint(x: 80, y: 80))
-        let url = try #require(Bundle(for: Marker.self).url(forResource: "items", withExtension: "json"))
-        let items: [BoardItem] = try APIClient.decodeProcedure(Data(contentsOf: url), status: 200)
-        let position = BoardModel.openPosition(below: items)
-        #expect(items.allSatisfy { position.y > $0.y + $0.height })
-    }
-
-    @Test func masonryFillsTheShorterColumn() {
-        let tiles = (0..<5).map { Tile.placeholder("\($0)", label: "") }
-        let columns = masonry(tiles, columnCount: 2)
-        #expect(columns[0].tiles.map(\.id) == ["0", "2", "4"])
-        #expect(columns[1].tiles.map(\.id) == ["1", "3"])
-    }
-
     @Test func normalizesTagsLikeTheServer() {
         #expect(BoardModel.normalizeTag("  Fall   Coats ") == "fall coats")
     }
@@ -93,4 +78,29 @@ struct BoardLogicTests {
     }
 }
 
-private final class Marker {}
+@MainActor
+struct CanvasGeometryTests {
+    private let screen = CGRect(x: 0, y: 100, width: 400, height: 600)
+
+    @Test func screenAndCanvasPointsRoundTrip() {
+        let viewport = Viewport(offset: CGPoint(x: -30, y: 120), zoom: 0.5)
+        let rect = viewport.screenRect(CGRect(x: 40, y: -10, width: 100, height: 50))
+        #expect(rect == CGRect(x: 50, y: -125, width: 50, height: 25))
+        #expect(viewport.canvasPoint(rect.origin) == CGPoint(x: 40, y: -10))
+    }
+
+    @Test func showingEverythingFitsAndCentersTheBoard() {
+        let frames = [CGRect(x: -400, y: 0, width: 200, height: 300), CGRect(x: 200, y: 500, width: 200, height: 300)]
+        let viewport = Viewport.fitting(frames, in: screen)
+        let area = viewport.screenRect(frames[0].union(frames[1]))
+        #expect(viewport.zoom == 0.5)
+        #expect(area.midX == screen.midX && area.midY == screen.midY)
+        #expect(Viewport.fitting([], in: screen) == Viewport())
+    }
+
+    @Test func resizingKeepsTheOppositeCornerFixed() {
+        let frame = CGRect(x: 0, y: 0, width: 220, height: 400)
+        #expect(Corner.topLeft.resize(frame, by: CGSize(width: 20, height: 50)) == CGRect(x: 20, y: 50, width: 200, height: 350))
+        #expect(Corner.bottomRight.resize(frame, by: CGSize(width: -900, height: 900)) == CGRect(x: 0, y: 0, width: 120, height: 800))
+    }
+}

@@ -93,4 +93,42 @@ struct BoardModelTests {
         await model.refresh("bi-1")
         #expect(messages == ["Something went wrong."])
     }
+
+    @Test func movingACardSavesItOnTopOfTheOthers() async throws {
+        StubServer.writesSucceed = true
+        let model = try await loadedBoard()
+        let frame = CGRect(x: -500, y: 900, width: 220, height: 280)
+        let save = model.place("bi-1", in: frame)
+        #expect(model.item("bi-1")?.frame == frame)
+        await save?.value
+        #expect(model.item("bi-1")?.frame == frame)
+        #expect(model.item("bi-1")?.zIndex == 2)
+    }
+
+    @Test func aMoveThatFailsPutsTheCardBack() async throws {
+        StubServer.writesSucceed = false
+        let model = try await loadedBoard()
+        let original = model.item("bi-1")
+        await model.place("bi-1", in: CGRect(x: 0, y: 0, width: 220, height: 280))?.value
+        #expect(model.item("bi-1") == original)
+    }
+
+    @Test func resizingANoteScalesItsText() async throws {
+        StubServer.writesSucceed = true
+        let model = try await loadedBoard()
+        await model.place("bi-text-1", in: CGRect(x: 420, y: 540, width: 640, height: 160))?.value
+        #expect(model.item("bi-text-1")?.text?.textFontSize == 56)
+    }
+
+    @Test func failedLinksStayOnTheBoardWithoutOverlapping() async throws {
+        StubServer.writesSucceed = false
+        let model = try await loadedBoard()
+        await model.addProduct(url: "https://a.com", near: CGPoint(x: 2000, y: 2000))
+        await model.addProduct(url: "https://b.com", near: CGPoint(x: 2000, y: 2000))
+        #expect(model.pendingAdds.map(\.url) == ["https://a.com", "https://b.com"])
+        #expect(model.pendingAdds.allSatisfy { $0.error != nil })
+        #expect(model.pendingAdds[0].frame != model.pendingAdds[1].frame)
+        model.discard(model.pendingAdds[0])
+        #expect(model.pendingAdds.map(\.url) == ["https://b.com"])
+    }
 }
