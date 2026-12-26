@@ -12,6 +12,7 @@ struct BoardsSheet: View {
     @State private var name = ""
     @State private var removing: Board?
     @State private var isSigningOut = false
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
     var body: some View {
         NavigationStack {
@@ -20,6 +21,13 @@ struct BoardsSheet: View {
                 section("Shared with you", app.boards.boards.filter { $0.role != .owner })
                 if case .signedIn(let user) = app.phase {
                     Section {
+                        Picker("Theme", selection: $appearance) {
+                            ForEach(Appearance.allCases, id: \.self) { appearance in
+                                Text(appearance.rawValue.capitalized)
+                            }
+                        }
+                        .foregroundStyle(Theme.fg)
+                        .tint(Theme.fgMuted)
                         Button(isSigningOut ? "Signing out…" : "Sign out") {
                             isSigningOut = true
                             Task { await app.signOut() }

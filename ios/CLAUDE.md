@@ -24,6 +24,7 @@ xcodebuild -project Tack.xcodeproj -scheme Tack -destination 'platform=iOS Simul
 - `Tack/API/` — `APIClient` (transport), `TackAPI` (one method per procedure), `Models` (wire types).
 - `Tack/State/` — `AppModel` (session, toasts), `BoardList`, `BoardModel` (one board's items and every write to them), `ProductDraft` (edit-form validation and diffing).
 - `Tack/Views/` — SwiftUI screens, with shared pieces in `Components.swift`. Views never call `APIClient` directly; they go through the state models.
+- `Tack/State/Appearance.swift` — the light/dark/system choice. It overrides the window's style because `preferredColorScheme` doesn't reliably update a sheet that is already open.
 - `Tack/Views/Canvas/` — `CanvasController` (viewport and gestures), `BoardCanvas` (drawing), `CanvasGeometry` (coordinate math). A transparent `UIScrollView` covers the SwiftUI cards and supplies panning, momentum, and zoom, so touches on the canvas are handled in the controller, not by SwiftUI gestures on cards.
 - `Tack/Theme.swift` — colors, radii, and springs copied from `web/src/index.css` and `web/src/config.ts`. Change both together.
 

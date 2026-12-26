@@ -15,6 +15,7 @@ struct TackApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
     var body: some View {
         Group {
@@ -34,6 +35,7 @@ struct RootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.surface)
         .modifier(ToastOverlay())
+        .onChange(of: appearance, initial: true) { appearance.apply() }
         .task {
             if app.phase == .checking {
                 await app.restoreSession()
