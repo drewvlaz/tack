@@ -28,6 +28,8 @@ struct BoardCanvas: View {
                         onTapPending: onTapPending
                     )
                 )
+                .opacity(canvas.isOpen ? 1 : 0)
+                .animation(Theme.boardFade, value: canvas.isOpen)
                 SelectionOutline(model: model, canvas: canvas)
                 CanvasSurface(canvas: canvas, canEdit: canEdit, onOpen: onOpen, onTapPending: onTapPending)
                     .accessibilityHidden(true)
@@ -68,6 +70,7 @@ private struct CanvasBackground: View {
             .frame(width: size.width / viewport.zoom + Theme.dotSpacing * 2, height: size.height / viewport.zoom + Theme.dotSpacing * 2)
             .scaleEffect(viewport.zoom, anchor: .topLeading)
             .offset(x: -phase(viewport.offset.x, spacing), y: -phase(viewport.offset.y, spacing))
+            .animation(nil, value: canvas.isOpen)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
@@ -86,6 +89,7 @@ private struct CanvasLayer: View {
             cards
                 .scaleEffect(viewport.zoom, anchor: .topLeading)
                 .offset(x: -viewport.offset.x, y: -viewport.offset.y)
+                .animation(nil, value: canvas.isOpen)
         }
     }
 }

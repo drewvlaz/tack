@@ -11,6 +11,7 @@ final class CanvasController: NSObject {
         let startFinger: CGPoint
     }
 
+    private(set) var isOpen = false
     private(set) var viewport = Viewport()
     private(set) var renderedArea = CGRect.null
     private(set) var selectedID: String?
@@ -25,7 +26,6 @@ final class CanvasController: NSObject {
     @ObservationIgnored private let model: BoardModel
     @ObservationIgnored private var size = CGSize.zero
     @ObservationIgnored private var safeArea = EdgeInsets()
-    @ObservationIgnored private var isOpen = false
     @ObservationIgnored private var drag: Drag?
     @ObservationIgnored private var touchDown = CGPoint.zero
     @ObservationIgnored private var finger = CGPoint.zero

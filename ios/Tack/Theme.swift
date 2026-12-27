@@ -21,6 +21,7 @@ enum Theme {
 
     static let cardSpring = Animation.interpolatingSpring(stiffness: 300, damping: 30)
     static let panelSpring = Animation.interpolatingSpring(stiffness: 350, damping: 35)
+    static let boardFade = Animation.easeInOut(duration: 0.35)
     static let dotSpacing: CGFloat = 24
 
     private nonisolated static func color(light: UInt32, dark: UInt32) -> Color {

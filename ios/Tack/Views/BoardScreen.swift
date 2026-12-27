@@ -10,7 +10,6 @@ struct BoardScreen: View {
         Group {
             if let board = app.boards.active {
                 BoardView(board: board, model: app.boards.model(for: board), showsBoards: $showsBoards)
-                    .id(board.id)
             } else {
                 switch app.boards.phase {
                 case .loading:
@@ -46,102 +45,45 @@ struct BoardScreen: View {
 }
 
 private struct BoardView: View {
-    private enum Sheet: String, Identifiable {
-        case addLink, addNote, trash
-        var id: String { rawValue }
+    private struct Polling: Hashable {
+        let boardID: String
+        let scenePhase: ScenePhase
     }
 
     let board: Board
     let model: BoardModel
     @Binding var showsBoards: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var canvas: CanvasController
     @State private var path: [String] = []
-    @State private var sheet: Sheet?
-    @State private var failedAdd: PendingAdd?
+    @State private var showsTrash = false
     @Namespace private var zoom
-
-    init(board: Board, model: BoardModel, showsBoards: Binding<Bool>) {
-        self.board = board
-        self.model = model
-        _showsBoards = showsBoards
-        _canvas = State(initialValue: CanvasController(model: model))
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.surface)
-                .toolbar { toolbar }
-                .navigationBarTitleDisplayMode(.inline)
-                .overlay(alignment: .bottom) { bottomButtons }
-                .navigationDestination(for: String.self) { id in
-                    ItemScreen(itemID: id, model: model, canEdit: board.role.canEdit)
-                        .navigationTransition(.zoom(sourceID: id, in: zoom))
-                }
-        }
-        .sheet(item: $sheet) { sheet in
-            Group {
-                switch sheet {
-                case .addLink:
-                    AddLinkSheet { url in
-                        let center = canvas.center
-                        Task { await model.addProduct(url: url, near: center) }
-                    }
-                case .addNote:
-                    NoteSheet(title: "Add note") { try await model.addText($0, near: canvas.center) }
-                case .trash:
-                    TrashSheet(model: model)
-                }
+            ZStack {
+                BoardContent(board: board, model: model, transition: zoom, onOpen: { path = [$0] })
+                    .id(board.id)
+                    .transition(.opacity)
             }
-            .modifier(ToastOverlay())
+            .animation(Theme.boardFade, value: board.id)
+            .background(Theme.surface)
+            .toolbar { toolbar }
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: String.self) { id in
+                ItemScreen(itemID: id, model: model, canEdit: board.role.canEdit)
+                    .navigationTransition(.zoom(sourceID: id, in: zoom))
+            }
         }
-        .confirmationDialog(
-            "Couldn’t add this link",
-            isPresented: $failedAdd.isPresent,
-            titleVisibility: .visible,
-            presenting: failedAdd
-        ) { pending in
-            Button("Try again") { Task { await model.retryAdding(pending) } }
-            Button("Remove", role: .destructive) { model.discard(pending) }
-        } message: { pending in
-            Text(pending.url)
+        .sheet(isPresented: $showsTrash) {
+            TrashSheet(model: model)
+                .modifier(ToastOverlay())
         }
-        .task { await model.load() }
-        .task(id: scenePhase) {
+        .onChange(of: board.id) { path = [] }
+        .task(id: board.id) { await model.load() }
+        .task(id: Polling(boardID: board.id, scenePhase: scenePhase)) {
             if scenePhase == .active {
                 await model.poll()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if case .failed(let message) = model.phase {
-            LoadFailure(message: message) { await model.load() }
-        } else {
-            BoardCanvas(
-                model: model,
-                canvas: canvas,
-                canEdit: board.role.canEdit,
-                transition: zoom,
-                onOpen: { path = [$0] },
-                onTapPending: { if $0.error != nil { failedAdd = $0 } }
-            )
-            .overlay {
-                if model.phase == .loading {
-                    ProgressView()
-                } else if model.visibleItems.isEmpty, model.pendingAdds.isEmpty {
-                    Text(board.role.canEdit ? "Nothing here yet. Tap + to add a product link." : "Nothing here yet.")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.fgMuted)
-                        .multilineTextAlignment(.center)
-                        .padding(40)
-                        .allowsHitTesting(false)
-                }
             }
         }
     }
@@ -167,7 +109,92 @@ private struct BoardView: View {
         }
         if board.role.canEdit {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Trash", systemImage: "trash") { sheet = .trash }
+                Button("Trash", systemImage: "trash") { showsTrash = true }
+            }
+        }
+    }
+}
+
+private struct BoardContent: View {
+    private enum Sheet: String, Identifiable {
+        case addLink, addNote
+        var id: String { rawValue }
+    }
+
+    let board: Board
+    let model: BoardModel
+    let transition: Namespace.ID
+    let onOpen: (String) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var canvas: CanvasController
+    @State private var sheet: Sheet?
+    @State private var failedAdd: PendingAdd?
+
+    init(board: Board, model: BoardModel, transition: Namespace.ID, onOpen: @escaping (String) -> Void) {
+        self.board = board
+        self.model = model
+        self.transition = transition
+        self.onOpen = onOpen
+        _canvas = State(initialValue: CanvasController(model: model))
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottom) { bottomButtons }
+            .animation(Theme.boardFade, value: model.phase)
+            .sheet(item: $sheet) { sheet in
+                Group {
+                    switch sheet {
+                    case .addLink:
+                        AddLinkSheet { url in
+                            let center = canvas.center
+                            Task { await model.addProduct(url: url, near: center) }
+                        }
+                    case .addNote:
+                        NoteSheet(title: "Add note") { try await model.addText($0, near: canvas.center) }
+                    }
+                }
+                .modifier(ToastOverlay())
+            }
+            .confirmationDialog(
+                "Couldn’t add this link",
+                isPresented: $failedAdd.isPresent,
+                titleVisibility: .visible,
+                presenting: failedAdd
+            ) { pending in
+                Button("Try again") { Task { await model.retryAdding(pending) } }
+                Button("Remove", role: .destructive) { model.discard(pending) }
+            } message: { pending in
+                Text(pending.url)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if case .failed(let message) = model.phase {
+            LoadFailure(message: message) { await model.load() }
+        } else {
+            BoardCanvas(
+                model: model,
+                canvas: canvas,
+                canEdit: board.role.canEdit,
+                transition: transition,
+                onOpen: onOpen,
+                onTapPending: { if $0.error != nil { failedAdd = $0 } }
+            )
+            .overlay {
+                if model.phase == .loading {
+                    ProgressView()
+                } else if model.visibleItems.isEmpty, model.pendingAdds.isEmpty {
+                    Text(board.role.canEdit ? "Nothing here yet. Tap + to add a product link." : "Nothing here yet.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.fgMuted)
+                        .multilineTextAlignment(.center)
+                        .padding(40)
+                        .allowsHitTesting(false)
+                }
             }
         }
     }
