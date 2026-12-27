@@ -215,7 +215,7 @@ private struct ImagePager: View {
             .scrollIndicators(.hidden)
             .aspectRatio(0.8, contentMode: .fit)
             .task(id: images.map(\.url)) {
-                await ImageStore.shared.prefetch(images.compactMap { app.api.imageURL($0.url) }, size: .full)
+                await app.images.prefetch(images, size: .full)
             }
 
             if images.count > 1 {

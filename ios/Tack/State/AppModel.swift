@@ -17,10 +17,12 @@ final class AppModel {
     private(set) var phase = Phase.checking
     private(set) var boards: BoardList
     var toast: Toast?
-    let api: APIClient
+    let images: ImageStore
+    private let api: APIClient
 
     init(api: APIClient = APIClient()) {
         self.api = api
+        images = ImageStore(api: api)
         boards = BoardList(api: api, showMessage: { _ in })
         resetBoards()
         api.onUnauthorized = { [weak self] in self?.endSession() }

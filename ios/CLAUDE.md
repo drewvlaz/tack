@@ -22,7 +22,7 @@ xcodebuild -project Tack.xcodeproj -scheme Tack -destination 'platform=iOS Simul
 ## Layout
 
 - `Tack/API/` — `APIClient` (transport), `TackAPI` (one method per procedure), `Models` (wire types).
-- `Tack/State/` — `AppModel` (session, toasts), `BoardList`, `BoardModel` (one board's items and every write to them), `ProductDraft` (edit-form validation and diffing).
+- `Tack/State/` — `AppModel` (session, toasts), `BoardList`, `BoardModel` (one board's items and every write to them), `ImageStore` (downloads, shrinks, and caches images), `ProductDraft` (edit-form validation and diffing).
 - `Tack/Views/` — SwiftUI screens, with shared pieces in `Components.swift`. Views never call `APIClient` directly; they go through the state models.
 - `Tack/State/Appearance.swift` — the light/dark/system choice. It overrides the window's style because `preferredColorScheme` doesn't reliably update a sheet that is already open.
 - `Tack/Views/Canvas/` — `CanvasController` (viewport and gestures), `BoardCanvas` (drawing), `CanvasGeometry` (coordinate math). A transparent `UIScrollView` covers the SwiftUI cards and supplies panning, momentum, and zoom, so touches on the canvas are handled in the controller, not by SwiftUI gestures on cards.
@@ -46,6 +46,6 @@ The wire types are handwritten, so nothing fails to compile when a procedure cha
 - **A swipe always pans; holding a card picks it up.** On a phone most touches land on a card, so dragging on contact would rearrange the board by accident. A held card stays selected, and then drags immediately and shows corner handles for resizing.
 - **Writes to a board run one at a time** (`BoardModel.enqueue`), so rapid edits reach the server in order. If any fail, only the failed changes are undone, then the board reloads. Parsing a page is slow and stays outside the queue.
 - **The open board refreshes every 3 seconds** while the app is active (`BoardModel.poll`), so changes from other devices appear on their own. It skips a turn while writes are queued and never shows errors.
-- **Swiping through an item's images never waits.** Opening an item loads all of them at full size; `ImageStore` shares one download between sizes and shows a smaller copy until the full one is ready.
+- **Swiping through an item's images rarely waits.** Opening an item starts loading all of them, giving the visible one priority. Views showing the same image share one download, and `ImageStore` cancels it when none of them need it anymore.
 - **New items land in the middle of the current view**, stepped diagonally so they don't exactly cover each other. A link that fails stays on the board with a retry.
 - Viewers see no editing controls. The server enforces this; the app only hides them.
