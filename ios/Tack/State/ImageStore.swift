@@ -2,7 +2,7 @@ import ImageIO
 import UIKit
 
 enum ImageSize: Int, CaseIterable {
-    case thumbnail = 200
+    case thumbnail = 300
     case card = 800
     case full = 1600
 
@@ -15,6 +15,7 @@ enum ImageSize: Int, CaseIterable {
     }
 }
 
+@Observable
 final class ImageStore {
     private struct Download {
         let id: UUID
@@ -22,10 +23,12 @@ final class ImageStore {
         var waiters: [UUID: CheckedContinuation<Data, Error>] = [:]
     }
 
+    private(set) var retryCount = 0
+
     private let api: APIClient
     private let session: URLSession
     private let cache = NSCache<NSString, UIImage>()
-    private var downloads: [URL: Download] = [:]
+    @ObservationIgnored private var downloads: [URL: Download] = [:]
 
     static var defaultConfiguration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.default
@@ -44,6 +47,11 @@ final class ImageStore {
             .filter { $0.rawValue <= size.rawValue }
             .lazy.compactMap { self.cache.object(forKey: Self.key(image, $0)) }
             .first
+    }
+
+    /// Every view whose image failed to load tries again.
+    func retryFailed() {
+        retryCount += 1
     }
 
     func prefetch(_ images: [BoardImage], size: ImageSize) async {

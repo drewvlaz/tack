@@ -201,9 +201,9 @@ private struct ImagePager: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(Array(images.enumerated()), id: \.element.id) { position, image in
-                        RemoteImage(image: image, contentMode: .fit, size: .full)
+                        RemoteImage(image: image, contentMode: .fit, size: .full, offersRetry: true)
                             .containerRelativeFrame(.horizontal)
-                            .accessibilityElement()
+                            .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isImage)
                             .accessibilityLabel("\(item.displayTitle), image \(position + 1) of \(images.count)")
                     }
@@ -262,6 +262,8 @@ private struct ThumbnailStrip: View {
     let selectedID: String
     let onSelect: (String) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -287,7 +289,9 @@ private struct ThumbnailStrip: View {
             }
             .scrollIndicators(.hidden)
             .padding(.top, 12)
-            .onChange(of: selectedID) { withAnimation { proxy.scrollTo(selectedID, anchor: .center) } }
+            .onChange(of: selectedID) {
+                withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(selectedID, anchor: .center) }
+            }
         }
     }
 }

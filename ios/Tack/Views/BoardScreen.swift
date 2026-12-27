@@ -38,6 +38,7 @@ struct BoardScreen: View {
                 wasInBackground = true
             } else if phase == .active, wasInBackground {
                 wasInBackground = false
+                app.images.retryFailed()
                 Task { await app.boards.reload() }
             }
         }

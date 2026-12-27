@@ -1,13 +1,20 @@
 import SwiftUI
 
 struct RemoteImage: View {
+    private struct Request: Equatable {
+        let url: String?
+        let attempt: Int
+    }
+
     let image: BoardImage?
     var contentMode = ContentMode.fill
     var size = ImageSize.card
+    var offersRetry = false
 
     @Environment(AppModel.self) private var app
     @State private var loaded: (url: String, image: UIImage)?
     @State private var failedURL: String?
+    @State private var attempt = 0
 
     private var uiImage: UIImage? {
         guard let image else { return nil }
@@ -32,9 +39,19 @@ struct RemoteImage: View {
                         .transition(.opacity)
                 } else if image == nil || failedURL == image?.url {
                     Theme.surfaceMuted
-                    Image(systemName: "photo")
-                        .font(.title2)
-                        .foregroundStyle(Theme.fgSubtle)
+                    if image != nil, offersRetry {
+                        VStack(spacing: 12) {
+                            Text("Couldn’t load this image.")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.fgMuted)
+                            Button("Try again") { app.images.retryFailed() }
+                                .buttonStyle(.bordered)
+                        }
+                    } else {
+                        Image(systemName: "photo")
+                            .font(.title2)
+                            .foregroundStyle(Theme.fgSubtle)
+                    }
                 } else {
                     Pulse()
                 }
@@ -44,7 +61,12 @@ struct RemoteImage: View {
         .background(Theme.surfaceMuted)
         .clipped()
         .contentShape(.rect)
-        .task(id: image?.url) {
+        .onChange(of: app.images.retryCount) {
+            guard failedURL != nil else { return }
+            failedURL = nil
+            attempt += 1
+        }
+        .task(id: Request(url: image?.url, attempt: attempt)) {
             guard let image else { return }
             do {
                 let uiImage = try await app.images.load(image, size: size)
