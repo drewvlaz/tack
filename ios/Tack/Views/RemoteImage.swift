@@ -1,11 +1,18 @@
 import ImageIO
 import SwiftUI
 
+enum ImageSize: Int, CaseIterable {
+    case thumbnail = 200
+    case card = 800
+    case full = 1600
+}
+
 final class ImageStore {
     static let shared = ImageStore()
 
     private let cache = NSCache<NSString, UIImage>()
     private let session: URLSession
+    private var downloads: [URL: Task<Data, Error>] = [:]
 
     private init() {
         cache.totalCostLimit = 150 * 1024 * 1024
@@ -14,25 +21,51 @@ final class ImageStore {
         session = URLSession(configuration: configuration)
     }
 
-    func cached(_ url: URL, maxPixels: Int) -> UIImage? {
-        cache.object(forKey: Self.key(url, maxPixels))
+    func cached(_ url: URL, size: ImageSize) -> UIImage? {
+        cache.object(forKey: Self.key(url, size))
     }
 
-    func load(_ url: URL, maxPixels: Int) async throws -> UIImage {
-        if let image = cached(url, maxPixels: maxPixels) {
+    func bestCached(_ url: URL, upTo size: ImageSize) -> UIImage? {
+        ImageSize.allCases.reversed()
+            .filter { $0.rawValue <= size.rawValue }
+            .lazy.compactMap { self.cached(url, size: $0) }
+            .first
+    }
+
+    func prefetch(_ urls: [URL], size: ImageSize) async {
+        for url in urls where !Task.isCancelled {
+            _ = try? await load(url, size: size)
+        }
+    }
+
+    func load(_ url: URL, size: ImageSize) async throws -> UIImage {
+        if let image = cached(url, size: size) {
             return image
         }
-        let (data, response) = try await session.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              let decoded = await Self.downsample(data, maxPixels: maxPixels)
-        else { throw URLError(.cannotDecodeContentData) }
+        guard let decoded = await Self.downsample(try await download(url), maxPixels: size.rawValue) else {
+            throw URLError(.cannotDecodeContentData)
+        }
         let image = UIImage(cgImage: decoded)
-        cache.setObject(image, forKey: Self.key(url, maxPixels), cost: decoded.bytesPerRow * decoded.height)
+        cache.setObject(image, forKey: Self.key(url, size), cost: decoded.bytesPerRow * decoded.height)
         return image
     }
 
-    private static func key(_ url: URL, _ maxPixels: Int) -> NSString {
-        "\(maxPixels) \(url.absoluteString)" as NSString
+    private func download(_ url: URL) async throws -> Data {
+        if let download = downloads[url] {
+            return try await download.value
+        }
+        let download = Task {
+            defer { downloads[url] = nil }
+            let (data, response) = try await session.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            return data
+        }
+        downloads[url] = download
+        return try await download.value
+    }
+
+    private static func key(_ url: URL, _ size: ImageSize) -> NSString {
+        "\(size.rawValue) \(url.absoluteString)" as NSString
     }
 
     @concurrent
@@ -50,7 +83,7 @@ final class ImageStore {
 struct RemoteImage: View {
     let image: BoardImage?
     var contentMode = ContentMode.fill
-    var maxPixels = 800
+    var size = ImageSize.card
 
     @Environment(AppModel.self) private var app
     @State private var loaded: (url: URL, image: UIImage)?
@@ -60,12 +93,12 @@ struct RemoteImage: View {
 
     private var uiImage: UIImage? {
         guard let url else { return nil }
-        return loaded?.url == url ? loaded?.image : ImageStore.shared.cached(url, maxPixels: maxPixels)
+        return loaded?.url == url ? loaded?.image : ImageStore.shared.bestCached(url, upTo: size)
     }
 
     var body: some View {
         GeometryReader { geometry in
-            let size = geometry.size
+            let bounds = geometry.size
             let rotation = image?.rotation ?? 0
             let isQuarterTurn = rotation % 180 != 0
             ZStack {
@@ -74,8 +107,8 @@ struct RemoteImage: View {
                         .resizable()
                         .aspectRatio(contentMode: contentMode)
                         .frame(
-                            width: isQuarterTurn ? size.height : size.width,
-                            height: isQuarterTurn ? size.width : size.height
+                            width: isQuarterTurn ? bounds.height : bounds.width,
+                            height: isQuarterTurn ? bounds.width : bounds.height
                         )
                         .rotationEffect(.degrees(Double(rotation)))
                         .transition(.opacity)
@@ -88,7 +121,7 @@ struct RemoteImage: View {
                     Pulse()
                 }
             }
-            .frame(width: size.width, height: size.height)
+            .frame(width: bounds.width, height: bounds.height)
         }
         .background(Theme.surfaceMuted)
         .clipped()
@@ -96,7 +129,7 @@ struct RemoteImage: View {
         .task(id: url) {
             guard let url else { return }
             do {
-                let image = try await ImageStore.shared.load(url, maxPixels: maxPixels)
+                let image = try await ImageStore.shared.load(url, size: size)
                 withAnimation(.easeOut(duration: 0.2)) { loaded = (url, image) }
             } catch {
                 if !isCancellation(error) { failedURL = url }

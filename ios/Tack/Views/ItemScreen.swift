@@ -186,6 +186,8 @@ private struct ImagePager: View {
     let model: BoardModel
     let canEdit: Bool
 
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleID: String?
 
     private var index: Int {
@@ -199,7 +201,7 @@ private struct ImagePager: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(Array(images.enumerated()), id: \.element.id) { position, image in
-                        RemoteImage(image: image, contentMode: .fit, maxPixels: 1600)
+                        RemoteImage(image: image, contentMode: .fit, size: .full)
                             .containerRelativeFrame(.horizontal)
                             .accessibilityElement()
                             .accessibilityAddTraits(.isImage)
@@ -212,6 +214,15 @@ private struct ImagePager: View {
             .scrollPosition(id: $visibleID)
             .scrollIndicators(.hidden)
             .aspectRatio(0.8, contentMode: .fit)
+            .task(id: images.map(\.url)) {
+                await ImageStore.shared.prefetch(images.compactMap { app.api.imageURL($0.url) }, size: .full)
+            }
+
+            if images.count > 1 {
+                ThumbnailStrip(images: images, selectedID: images[index].id) { id in
+                    withAnimation(reduceMotion ? nil : Theme.panelSpring) { visibleID = id }
+                }
+            }
 
             HStack(spacing: 20) {
                 if images.count > 1 {
@@ -242,6 +253,41 @@ private struct ImagePager: View {
             .frame(minHeight: 44)
             .padding(.horizontal, 24)
             .padding(.top, 4)
+        }
+    }
+}
+
+private struct ThumbnailStrip: View {
+    let images: [BoardImage]
+    let selectedID: String
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(Array(images.enumerated()), id: \.element.id) { position, image in
+                        let isSelected = image.id == selectedID
+                        Button { onSelect(image.id) } label: {
+                            RemoteImage(image: image, size: .thumbnail)
+                                .frame(width: 56, height: 56)
+                                .clipShape(.rect(cornerRadius: Theme.Radius.md))
+                                .opacity(isSelected ? 1 : 0.6)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: Theme.Radius.md)
+                                        .strokeBorder(isSelected ? Theme.fg : Theme.border, lineWidth: isSelected ? 2 : 1)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Show image \(position + 1) of \(images.count)")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
+            .scrollIndicators(.hidden)
+            .padding(.top, 12)
+            .onChange(of: selectedID) { withAnimation { proxy.scrollTo(selectedID, anchor: .center) } }
         }
     }
 }
