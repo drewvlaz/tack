@@ -50,7 +50,7 @@ final class APIClient {
         return decoder
     }()
 
-    init(baseURL: URL = defaultBaseURL, configuration: URLSessionConfiguration = .default) {
+    init(baseURL: URL = defaultBaseURL, configuration: URLSessionConfiguration = SharedStorage.sessionConfiguration) {
         self.baseURL = baseURL
         configuration.urlCache = nil
         session = URLSession(configuration: configuration)
@@ -89,6 +89,18 @@ final class APIClient {
         timeoutSeconds: TimeInterval = defaultTimeoutSeconds
     ) async throws {
         _ = try await callProcedure(Self.jsonRequest(procedureURL(procedure), input, timeoutSeconds: timeoutSeconds))
+    }
+
+    /// A request whose JSON body is uploaded from a file, so the system can finish it after the process exits.
+    func uploadRequest(_ procedure: String, timeoutSeconds: TimeInterval) -> URLRequest {
+        let url = procedureURL(procedure)
+        var request = URLRequest(url: url, timeoutInterval: timeoutSeconds)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        let cookies = session.configuration.httpCookieStorage?.cookies(for: url) ?? []
+        request.allHTTPHeaderFields = HTTPCookie.requestHeaderFields(with: cookies)
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        return request
     }
 
     static func queryRequest(_ url: URL, _ input: some Encodable) throws -> URLRequest {

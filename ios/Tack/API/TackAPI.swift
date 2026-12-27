@@ -48,6 +48,34 @@ struct ProductPatch: Encodable, Equatable {
     }
 }
 
+struct SharedPage: Codable, Equatable {
+    static let maxTitleLength = 300
+    static let maxHTMLLength = 4 * 1024 * 1024
+
+    let id: String
+    let boardId: String
+    let url: String
+    let title: String?
+    let html: String?
+
+    init(id: String? = nil, boardID: String, url: String, title: String?, html: String?) {
+        self.id = id ?? UUID().uuidString.lowercased()
+        boardId = boardID
+        self.url = url
+        self.title = title.map { String(decoding: $0.utf16.prefix(Self.maxTitleLength), as: UTF16.self) }
+        self.html = html.flatMap { $0.isEmpty || $0.utf16.count > Self.maxHTMLLength ? nil : $0 }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(boardId, forKey: .boardId)
+        try container.encode(url, forKey: .url)
+        try container.encode(title, forKey: .title)
+        try container.encode(html, forKey: .html)
+    }
+}
+
 private struct ItemInput<Item: Encodable>: Encodable {
     let boardId: String
     let item: Item
@@ -63,7 +91,7 @@ private struct TagsInput: Encodable {
     let names: [String]
 }
 
-private let pageReadTimeoutSeconds: TimeInterval = 120
+let pageReadTimeoutSeconds: TimeInterval = 120
 
 extension APIClient {
     func boards() async throws -> [Board] {
@@ -92,6 +120,14 @@ extension APIClient {
 
     func parse(url: String) async throws -> ParseResult {
         try await mutate("parseUrl", ["url": url], timeoutSeconds: pageReadTimeoutSeconds)
+    }
+
+    func addSharedPage(_ page: SharedPage) async throws {
+        try await mutate("addFromPage", page, timeoutSeconds: pageReadTimeoutSeconds)
+    }
+
+    func sharedPageUploadRequest() -> URLRequest {
+        uploadRequest("addFromPage", timeoutSeconds: pageReadTimeoutSeconds)
     }
 
     func addProduct(boardID: String, _ product: NewProduct) async throws -> BoardItem {

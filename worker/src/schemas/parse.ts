@@ -9,12 +9,24 @@ export const ParseUrlBody = z.object({
 // DOM of a page they're viewing), so we skip safeFetch entirely. URL still
 // must pass SSRF policy — that's the parse base for relative URLs and the
 // item's sourceUrl. HTML is capped at 4MB (same ceiling as the live fetch).
+const PageHtml = z
+  .string()
+  .min(1)
+  .max(4 * 1024 * 1024);
+
 export const ParseFromHtmlBody = z.object({
   url: SafeUrl,
-  html: z
-    .string()
-    .min(1)
-    .max(4 * 1024 * 1024),
+  html: PageHtml,
+});
+
+export const AddFromPageBody = z.object({
+  // Chosen by the client so that resending a request can't add the item twice.
+  id: z.uuid(),
+  boardId: z.string(),
+  url: SafeUrl,
+  title: z.string().max(300).nullable(),
+  // Null when the client only has a link; the page is fetched instead.
+  html: PageHtml.nullable(),
 });
 
 export const StoredImageSchema = z.discriminatedUnion('kind', [
@@ -59,6 +71,7 @@ export const ParseResultSchema = z.object({
   warnings: z.array(ParseWarningSchema),
 });
 
+export type AddFromPageInput = z.infer<typeof AddFromPageBody>;
 export type ParseResult = z.infer<typeof ParseResultSchema>;
 export type ParseWarning = z.infer<typeof ParseWarningSchema>;
 export type StoredImageRef = z.infer<typeof StoredImageSchema>;

@@ -37,6 +37,8 @@ xcodebuild -project Tack.xcodeproj -scheme Tack -destination 'platform=iOS Simul
 - `Tack/Views/` — SwiftUI screens, with shared pieces in `Components.swift`. Views never call `APIClient` directly; they go through the state models.
 - `Tack/State/Appearance.swift` — the light/dark/system choice. It overrides the window's style because `preferredColorScheme` doesn't reliably update a sheet that is already open.
 - `Tack/Views/Canvas/` — `CanvasController` (viewport and gestures), `BoardCanvas` (drawing), `CanvasGeometry` (coordinate math). A transparent `UIScrollView` covers the SwiftUI cards and supplies panning, momentum, and zoom, so touches on the canvas are handled in the controller, not by SwiftUI gestures on cards.
+- `TackShare/` — the share extension. `ReadPage.js` runs in Safari and returns the page as displayed. The target also compiles the few `Tack/` files listed for it in `project.yml`, so those can't use app-only APIs.
+- `Tack/State/SharedStorage.swift` — the App Group holding what the app and the extension share: the session cookie, the last-used board, and pages waiting to be added.
 - `Tack/Theme.swift` — colors, radii, and springs copied from `web/src/index.css` and `web/src/config.ts`. Change both together.
 
 ## Talking to the worker
@@ -59,4 +61,5 @@ The wire types are handwritten, so nothing fails to compile when a procedure cha
 - **The open board refreshes every 3 seconds** while the app is active (`BoardModel.poll`), so changes from other devices appear on their own. It skips a turn while writes are queued and never shows errors.
 - **Swiping through an item's images rarely waits.** Opening an item starts loading all of them, giving the visible one priority. Views showing the same image share one download, and `ImageStore` cancels it when none of them need it anymore.
 - **New items land in the middle of the current view**, stepped diagonally so they don't exactly cover each other. A link that fails stays on the board with a retry.
+- **A shared page is never lost.** The extension saves it to disk (`ShareOutbox`), hands the upload to the system, and closes. When the app opens, `BoardList.finishShares` clears pages that arrived and sends the rest again. Resending is safe because the page's ID becomes the item's ID.
 - Viewers see no editing controls. The server enforces this; the app only hides them.

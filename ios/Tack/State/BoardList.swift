@@ -10,9 +10,10 @@ enum LoadPhase: Equatable {
 final class BoardList {
     private(set) var boards: [Board] = []
     private(set) var phase = LoadPhase.loading
-    private(set) var activeID: String? = UserDefaults.standard.string(forKey: activeKey)
+    private(set) var activeID: String? = SharedStorage.defaults.string(forKey: SharedStorage.activeBoardKey)
 
-    private static let activeKey = "activeBoardId"
+    private static let resendAfterSeconds = pageReadTimeoutSeconds + 60
+    @ObservationIgnored private var isFinishingShares = false
     @ObservationIgnored private var models: [String: BoardModel] = [:]
     private let api: APIClient
     private let showMessage: (String) -> Void
@@ -63,7 +64,37 @@ final class BoardList {
 
     func select(_ id: String) {
         activeID = id
-        UserDefaults.standard.set(id, forKey: Self.activeKey)
+        SharedStorage.defaults.set(id, forKey: SharedStorage.activeBoardKey)
+        SharedStorage.defaults.removeObject(forKey: SharedStorage.lastSharedBoardKey)
+    }
+
+    /// Clears shared pages that reached their board and sends the others again.
+    func finishShares(in outbox: ShareOutbox = ShareOutbox(), now: Date = .now) async {
+        guard !isFinishingShares else { return }
+        isFinishingShares = true
+        defer { isFinishingShares = false }
+        for entry in outbox.entries() {
+            let page = entry.page
+            let board = boards.first { $0.id == page.boardId }
+            let name = page.title ?? page.url
+            do {
+                if try await api.items(boardID: page.boardId).contains(where: { $0.id == page.id }) {
+                    outbox.remove(page)
+                    if let board { showMessage("Added “\(name)” to \(board.name).") }
+                } else if now.timeIntervalSince(entry.savedAt) > Self.resendAfterSeconds {
+                    try await api.addSharedPage(page)
+                    outbox.remove(page)
+                }
+            } catch let error as APIError where error.code != "UNAUTHORIZED" {
+                outbox.remove(page)
+                showMessage("Couldn’t add “\(name)”.")
+                if let board {
+                    await model(for: board).showFailedAdd(url: page.url)
+                }
+            } catch {
+                return
+            }
+        }
     }
 
     func create(name: String) async -> Bool {

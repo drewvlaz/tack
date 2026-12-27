@@ -95,6 +95,15 @@ final class BoardModel {
         await finishAdding(pending)
     }
 
+    func showFailedAdd(url: String) async {
+        if phase != .loaded { await load() }
+        let boardArea = items.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        let center = boardArea.isNull ? .zero : CGPoint(x: boardArea.midX, y: boardArea.midY)
+        pendingAdds.append(
+            PendingAdd(url: url, frame: openFrame(size: Self.newProductSize, near: center), error: "Something went wrong.")
+        )
+    }
+
     func retryAdding(_ pending: PendingAdd) async {
         setError(nil, on: pending)
         await finishAdding(pending)

@@ -9,6 +9,7 @@ private final class StubServer: URLProtocol {
     nonisolated(unsafe) static var writesSucceed = true
     nonisolated(unsafe) static var failingProcedure: String?
     nonisolated(unsafe) static var readsSucceed = true
+    nonisolated(unsafe) static var writes: [String] = []
 
     override nonisolated init(request: URLRequest, cachedResponse: CachedURLResponse?, client: URLProtocolClient?) {
         super.init(request: request, cachedResponse: cachedResponse, client: client)
@@ -20,6 +21,7 @@ private final class StubServer: URLProtocol {
 
     override nonisolated func startLoading() {
         let isRead = request.httpMethod == "GET"
+        if !isRead { Self.writes.append(request.url!.lastPathComponent) }
         let isFailingProcedure = Self.failingProcedure.map { request.url!.path.hasSuffix($0) } ?? false
         let succeeds = isRead ? Self.readsSucceed : Self.writesSucceed && !isFailingProcedure
         let response = HTTPURLResponse(
@@ -154,5 +156,56 @@ struct BoardModelTests {
         #expect(model.pendingAdds[0].frame != model.pendingAdds[1].frame)
         model.discard(model.pendingAdds[0])
         #expect(model.pendingAdds.map(\.url) == ["https://b.com"])
+    }
+
+    // MARK: Shared pages
+
+    private func finishShares(
+        ageSeconds: TimeInterval, itemID: String? = nil, writesSucceed: Bool = true
+    ) async throws -> (left: Int, messages: [String]) {
+        _ = try await loadedBoard()
+        StubServer.writesSucceed = writesSucceed
+        StubServer.writes = []
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = ShareOutbox(folder: folder)
+        try outbox.save(SharedPage(id: itemID, boardID: "board-1", url: "https://e.com/a", title: "Coat", html: nil))
+        var messages: [String] = []
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubServer.self]
+        let api = APIClient(baseURL: URL(string: "https://tack.test")!, configuration: configuration)
+        let boards = BoardList(api: api) { messages.append($0) }
+        await boards.finishShares(in: outbox, now: .now.addingTimeInterval(ageSeconds))
+        return (outbox.entries().count, messages)
+    }
+
+    @Test func sharedPageAlreadyOnTheBoardIsCleared() async throws {
+        let result = try await finishShares(ageSeconds: 3600, itemID: "bi-1")
+        #expect(result.left == 0)
+        #expect(StubServer.writes.isEmpty)
+    }
+
+    @Test func recentSharedPageIsLeftToFinishUploading() async throws {
+        let result = try await finishShares(ageSeconds: 5)
+        #expect(result.left == 1)
+        #expect(StubServer.writes.isEmpty)
+    }
+
+    @Test func oldSharedPageIsSentAgain() async throws {
+        let result = try await finishShares(ageSeconds: 3600)
+        #expect(result.left == 0)
+        #expect(StubServer.writes == ["addFromPage"])
+        #expect(result.messages.isEmpty)
+    }
+
+    @Test func rejectedSharedPageIsReported() async throws {
+        let result = try await finishShares(ageSeconds: 3600, writesSucceed: false)
+        #expect(result.left == 0)
+        #expect(result.messages == ["Couldn’t add “Coat”."])
+    }
+
+    @Test func oversizedPageIsSentAsALink() {
+        let html = String(repeating: "a", count: SharedPage.maxHTMLLength + 1)
+        #expect(SharedPage(boardID: "b", url: "https://e.com", title: nil, html: html).html == nil)
     }
 }

@@ -17,11 +17,19 @@ import {
   type PatchTextItemInput,
   type TextAlign,
 } from '../schemas/board';
+import type { AddFromPageInput, ParseResult } from '../schemas/parse';
 import { fromR2Key, r2KeyOwner, storeImage, toR2Key } from './images';
-import { fetchAndParseMeta } from './parser';
+import {
+  fetchAndParseMeta,
+  ParseFetchError,
+  parseProductFromHtml,
+  parseProductUrl,
+} from './parser';
 
 const DEFAULT_CARD_WIDTH = 220;
 const DEFAULT_CARD_HEIGHT = 400;
+const CARD_GAP = 40;
+const MIN_CARDS_PER_ROW = 4;
 // Text card starts narrow + shrink-to-content; placement geometry can be
 // patched after first paint when the renderer knows its real size.
 const DEFAULT_TEXT_WIDTH = 240;
@@ -210,6 +218,7 @@ export async function addBoardItem(
   tx: Tx,
   boardId: string,
   input: AddItemInput,
+  placementId = genId(),
 ): Promise<BoardItemRow> {
   // Editor or owner can add; viewer is rejected (FORBIDDEN). Non-members
   // get NOT_FOUND so we don't leak board existence.
@@ -234,7 +243,6 @@ export async function addBoardItem(
   const zIndex = (maxZ ?? 0) + 1;
 
   const now = nowSec();
-  const placementId = genId();
   const imageIds = input.images.map(() => genId());
 
   tx.placements.stageInsert({
@@ -302,6 +310,91 @@ export async function addBoardItem(
     zIndex,
     tags: [],
   };
+}
+
+// Reads a product page and adds it in an open spot on the board. A page that
+// can't be fetched is still added, with only its link and title.
+export async function addItemFromPage(
+  tx: Tx,
+  { id, boardId, url, title, html }: AddFromPageInput,
+  anthropicKey: string,
+): Promise<void> {
+  await tx.boards.require(boardId, P.BoardEdit);
+  if (await tx.placements.byIdIncludingTrashed(id)) {
+    return;
+  }
+
+  const { userId } = tx.scope;
+  const parsed = await (
+    html === null
+      ? parseProductUrl(url, anthropicKey, tx.r2, userId)
+      : parseProductFromHtml(url, html, anthropicKey, tx.r2, userId)
+  ).catch((err: unknown): ParseResult => {
+    if (err instanceof ParseFetchError) {
+      return UNREAD_PAGE;
+    }
+    throw err;
+  });
+
+  const placements = await tx.placements.listForBoard(boardId);
+  await addBoardItem(
+    tx,
+    boardId,
+    {
+      sourceUrl: url,
+      title: parsed.title ?? title,
+      brand: parsed.brand,
+      description: parsed.description,
+      price: parsed.price,
+      currency: parsed.currency,
+      details: parsed.details,
+      images: parsed.images,
+      ...findOpenSpot(placements.map((p) => p.placement)),
+    },
+    id,
+  );
+}
+
+const UNREAD_PAGE: ParseResult = {
+  title: null,
+  brand: null,
+  description: null,
+  price: null,
+  currency: null,
+  details: [],
+  images: [],
+  warnings: [],
+};
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+// Fills the board's bottom row from the left, then starts a new row below it.
+export function findOpenSpot(cards: Rect[]): { x: number; y: number } {
+  if (cards.length === 0) {
+    return { x: 0, y: 0 };
+  }
+  const step = DEFAULT_CARD_WIDTH + CARD_GAP;
+  const left = Math.min(...cards.map((c) => c.x));
+  const right = Math.max(
+    ...cards.map((c) => c.x + c.width),
+    left + step * MIN_CARDS_PER_ROW - CARD_GAP,
+  );
+  const bottom = Math.max(...cards.map((c) => c.y + c.height));
+  const y = bottom - DEFAULT_CARD_HEIGHT;
+
+  for (let x = left; x + DEFAULT_CARD_WIDTH <= right; x += step) {
+    const isOpen = cards.every(
+      (c) =>
+        c.x >= x + step ||
+        c.x + c.width + CARD_GAP <= x ||
+        c.y >= bottom + CARD_GAP ||
+        c.y + c.height + CARD_GAP <= y,
+    );
+    if (isOpen) {
+      return { x, y };
+    }
+  }
+  return { x: left, y: bottom + CARD_GAP };
 }
 
 // ---------- text-kind mutations ----------

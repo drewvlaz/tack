@@ -32,14 +32,20 @@ struct BoardScreen: View {
             BoardsSheet()
                 .modifier(ToastOverlay())
         }
-        .task { await app.boards.load() }
+        .task {
+            await app.boards.load()
+            await app.boards.finishShares()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 wasInBackground = true
             } else if phase == .active, wasInBackground {
                 wasInBackground = false
                 app.images.retryFailed()
-                Task { await app.boards.reload() }
+                Task {
+                    await app.boards.reload()
+                    await app.boards.finishShares()
+                }
             }
         }
     }

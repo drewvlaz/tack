@@ -8,16 +8,16 @@ Hono on Cloudflare Workers. Exposes a tRPC API plus one Hono route for streaming
 src/
 ├── index.ts             Hono app — mounts /trpc/*, /api/auth/*, /api/images/*, and the `scheduled` cron entry point. Pure glue; logic lives in the handlers it imports.
 ├── scheduled.ts         Entry point for cron triggers — invokes services/gc.sweepOrphanR2Blobs via `ctx.waitUntil`.
-├── router.ts            Root tRPC AppRouter (boards, items, parseUrl, parseFromHtml)
+├── router.ts            Root tRPC AppRouter (boards, parseUrl, parseFromHtml, addFromPage)
 ├── routers/             tRPC routers — thin, parse input, delegate to services. A router file (or its `index.ts`) holds ONLY exposed procedures + the router export; non-procedure helpers (e.g. wire mappers) go in sibling files inside a router directory.
 │   ├── boards/
 │   │   ├── index.ts     boards router — exposed procedures only
 │   │   └── wire.ts      toBoardItemWire (domain → wire mapper)
 │   ├── items.ts
-│   └── parser.ts        parseUrl + parseFromHtml procedures (shared rate-limit + error-mapping helpers)
+│   └── parser.ts        parseUrl + parseFromHtml + addFromPage procedures (shared rate-limit + error-mapping helpers)
 ├── services/            All real logic. Mutations take `tx: Tx`, reads take `db`.
 │   ├── boards.ts        listBoards, createBoard, deleteBoard, renameBoard
-│   ├── boardItems.ts    listBoardItems, addBoardItem, patchBoardItem, patchBoardItems, patchProductItem, setPrimaryImage, setImageRotation, reparseItem, deleteBoardItem, deleteBoardItems, restoreBoardItem, purgeBoardItem, emptyBoardTrash, stagePurge
+│   ├── boardItems.ts    listBoardItems, addBoardItem, addItemFromPage, patchBoardItem, patchBoardItems, patchProductItem, setPrimaryImage, setImageRotation, reparseItem, deleteBoardItem, deleteBoardItems, restoreBoardItem, purgeBoardItem, emptyBoardTrash, stagePurge
 │   ├── boardItemTags.ts addTags, removeTags, listBoardTags (bulk, normalized to lowercase)
 │   ├── images.ts        storeImage, deleteStoredImage, loadImage, content-type clamp
 │   ├── gc.ts            sweepOrphanR2Blobs (called from the scheduled handler)
@@ -91,6 +91,7 @@ Read-only services keep the `Db` signature — there's nothing to stage.
 - **Rate-limit consumption** (`ctx.parseLimiter.limit(...)` in `routers/parser.ts`, `ctx.authLimiter.limit(...)` in `routes/auth/`). Runs before `withTransaction` starts. A downstream failure does NOT refund — by design; rate limits count attempts.
 - **Cookies / response headers.** Set after `withTransaction` returns; emitted only on success because the throw bubbles to the framework.
 - **Cross-request flows.** `parseUrl` (R2 only, no SQL) and `addItem` (SQL referencing those keys) are two separate atomic units. The GC sweeper's 30-min grace window covers the gap.
+- **One-request adds.** `addFromPage` parses and inserts in one request, for clients that can't wait between the two steps. The client chooses the item's ID, so a repeated request does nothing. A page that can't be fetched is still added with its link and title.
 - **Fire-and-forget client patterns.** The frontend's position PATCH on drag-end is intentionally not awaited; correctness rides on the per-request atomicity of each PATCH, not on cross-PATCH ordering.
 
 **Read-then-stage windows** (the write is still atomic; the read just isn't part of the snapshot):
@@ -113,7 +114,7 @@ Read-only services keep the `Db` signature — there's nothing to stage.
 - `DB` — D1 database `tack`. **Note:** `database_id` is currently `placeholder-replace-after-create` — run `wrangler d1 create tack` and paste the real ID before deploying.
 - `IMAGES` — R2 bucket `tack-images`.
 - `ANTHROPIC_API_KEY` — set as a worker secret (or in `.dev.vars` locally, which is gitignored).
-- `PARSE_LIMITER` — first-party rate-limit binding (`[[ratelimits]]` block), 30 requests per 60s per `cf-connecting-ip`. Only `parseUrl` consults it; the rest of the API isn't rate-limited yet.
+- `PARSE_LIMITER` — first-party rate-limit binding (`[[ratelimits]]` block), 30 requests per 60s per `cf-connecting-ip`. Only the procedures in `routers/parser.ts` consult it; the rest of the API isn't rate-limited yet.
 - `INVITE_EMAILS` — comma-separated email allowlist for signup. Read by `services/auth.ts:parseAllowlist`. Not committed. Local: put `INVITE_EMAILS=you@example.com` in `worker/.dev.vars` (gitignored). Staging/prod: `wrangler secret put INVITE_EMAILS --env <env>`. Absent → signup is closed (fail-safe).
 
 ## CORS / auth

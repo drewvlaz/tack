@@ -14,6 +14,12 @@ targets:
     type: application
     platform: iOS
     sources: [Tack]
+    dependencies:
+      - target: TackShare
+    entitlements:
+      path: build/Tack.entitlements
+      properties: &sharedEntitlements
+        com.apple.security.application-groups: [group.com.drewvlaz.tack]
     info:
       path: build/Info.plist
       properties:
@@ -28,11 +34,45 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drewvlaz.tack
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-      configs:
+      configs: &servers
         Debug:
           TACK_API_URL: http://localhost:8787
         Release:
           TACK_API_URL: https://tack-cxk.pages.dev
+  TackShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - TackShare
+      - Tack/API
+      - Tack/Theme.swift
+      - Tack/State/ErrorMessage.swift
+      - Tack/State/ProductDraft.swift
+      - Tack/State/SharedStorage.swift
+      - Tack/State/ShareOutbox.swift
+      - Tack/Views/Components.swift
+    info:
+      path: build/TackShare-Info.plist
+      properties:
+        CFBundleDisplayName: Tack
+        TackAPIURL: $(TACK_API_URL)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionJavaScriptPreprocessingFile: ReadPage
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+    entitlements:
+      path: build/TackShare.entitlements
+      properties: *sharedEntitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drewvlaz.tack.share
+      configs: *servers
   TackTests:
     type: bundle.unit-test
     platform: iOS

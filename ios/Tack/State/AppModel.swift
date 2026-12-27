@@ -45,6 +45,7 @@ final class AppModel {
 
     func signOut() async {
         try? await api.logout()
+        ShareOutbox().removeAll()
         endSession()
     }
 

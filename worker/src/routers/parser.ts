@@ -1,10 +1,13 @@
 import { TRPCError } from '@trpc/server';
+import { withTransaction } from '../db/tx';
 import { UnsafeUrlError } from '../lib/safeFetch';
 import {
+  AddFromPageBody,
   ParseFromHtmlBody,
   ParseResultSchema,
   ParseUrlBody,
 } from '../schemas/parse';
+import { addItemFromPage } from '../services/boardItems';
 import {
   ParseFetchError,
   parseProductFromHtml,
@@ -86,4 +89,19 @@ export const parseFromHtmlProcedure = protectedProcedure
     } catch (err) {
       mapParseError(err);
     }
+  });
+
+// Reads a page and adds it to a board in one request, for clients that can't
+// stay open between the two steps.
+export const addFromPageProcedure = protectedProcedure
+  .input(AddFromPageBody)
+  .mutation(async ({ ctx, input }) => {
+    await consumeParseLimiter(ctx);
+    await withTransaction(
+      ctx.db,
+      ctx.images,
+      { userId: ctx.userId },
+      async (tx) => addItemFromPage(tx, input, ctx.anthropicKey),
+    );
+    return { ok: true as const };
   });
