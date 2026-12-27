@@ -13,6 +13,17 @@ cd ios && xcodegen generate && open Tack.xcodeproj
 
 Debug builds use `http://localhost:8787` (`pnpm dev:worker`); set the `TACK_API_URL` environment variable in the scheme to use another server, such as your Mac's address when running on a phone. Release builds use production.
 
+To install on a connected iPhone, pass your team, and optionally another server such as staging:
+
+```bash
+xcodebuild -project Tack.xcodeproj -scheme Tack -configuration Release \
+  -destination 'platform=iOS,id=<device id>' -derivedDataPath build/device \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<team id> \
+  TACK_API_URL=https://main.tack-cxk.pages.dev build
+xcrun devicectl device install app --device <device id> \
+  build/device/Build/Products/Release-iphoneos/Tack.app
+```
+
 ## Tests
 
 ```bash

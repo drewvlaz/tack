@@ -30,10 +30,12 @@ final class APIClient {
         if let override = ProcessInfo.processInfo.environment["TACK_API_URL"].flatMap(URL.init(string:)) {
             return override
         }
-        return URL(string: "http://localhost:8787")!
-        #else
-        return URL(string: "https://tack-cxk.pages.dev")!
         #endif
+        let configured = Bundle.main.object(forInfoDictionaryKey: "TackAPIURL") as? String
+        guard let url = configured.flatMap(URL.init(string:)), url.host() != nil else {
+            fatalError("Set the TACK_API_URL build setting to a server URL")
+        }
+        return url
     }()
 
     let baseURL: URL
