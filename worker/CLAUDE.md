@@ -8,17 +8,19 @@ Hono on Cloudflare Workers. Exposes a tRPC API plus one Hono route for streaming
 src/
 ├── index.ts             Hono app — mounts /trpc/*, /api/auth/*, /api/images/*, and the `scheduled` cron entry point. Pure glue; logic lives in the handlers it imports.
 ├── scheduled.ts         Entry point for cron triggers — invokes services/gc.sweepOrphanR2Blobs via `ctx.waitUntil`.
-├── router.ts            Root tRPC AppRouter (boards, parseUrl, parseFromHtml, addFromPage)
+├── router.ts            Root tRPC AppRouter (boards, invites, parseUrl, parseFromHtml, addFromPage)
 ├── routers/             tRPC routers — thin, parse input, delegate to services. A router file (or its `index.ts`) holds ONLY exposed procedures + the router export; non-procedure helpers (e.g. wire mappers) go in sibling files inside a router directory.
 │   ├── boards/
 │   │   ├── index.ts     boards router — exposed procedures only
 │   │   └── wire.ts      toBoardItemWire (domain → wire mapper)
+│   ├── invites.ts       platform invite creation (distinct from board invites)
 │   ├── items.ts
 │   └── parser.ts        parseUrl + parseFromHtml + addFromPage procedures (shared rate-limit + error-mapping helpers)
 ├── services/            All real logic. Mutations take `tx: Tx`, reads take `db`.
 │   ├── boards.ts        listBoards, createBoard, deleteBoard, renameBoard
 │   ├── boardItems.ts    listBoardItems, addBoardItem, addItemFromPage, patchBoardItem, patchBoardItems, patchProductItem, setPrimaryImage, setImageRotation, reparseItem, deleteBoardItem, deleteBoardItems, restoreBoardItem, purgeBoardItem, emptyBoardTrash, stagePurge
 │   ├── boardItemTags.ts addTags, removeTags, listBoardTags (bulk, normalized to lowercase)
+│   ├── platformInvites.ts createPlatformInvite, findRedeemablePlatformInvite, stageRedeemPlatformInvite (single-use account signup tokens)
 │   ├── images.ts        storeImage, deleteStoredImage, loadImage, content-type clamp
 │   ├── gc.ts            sweepOrphanR2Blobs (called from the scheduled handler)
 │   └── parser/
@@ -125,7 +127,7 @@ CORS is locked to localhost dev origins (`5173`/`5174`) in `index.ts` with `cred
 
 Auth is email + password with sessions stored in D1 (`sessions` table) and an opaque session id sent as the `tack_sess` cookie (HttpOnly, 30-day TTL). Staging/prod Pages Functions (`web/functions/{api,trpc}/[[path]].ts`) proxy `/api/*` and `/trpc/*` to the worker via service bindings (`web/wrangler.toml`), making every deployed request same-origin; local dev runs on `localhost` (same-site). Consequently the cookie uses `SameSite=Lax` everywhere (adding `Secure` when `ENVIRONMENT !== 'development'`), which works across all browsers including Safari / iOS ITP without needing third-party/CHIPS cookies. Hono routes at `/api/auth/{signup,login,logout,me}` (`routes/auth/index.ts`); tRPC reads the cookie in `createContext` and exposes `ctx.userId` to procedures. Passwords are PBKDF2-SHA256 / 100k iterations (Workers caps PBKDF2 at 100k — OWASP 2023's 600k isn't reachable on this runtime, no compat flag to bypass), stored as a self-describing PHC string (`pbkdf2$100000$<salt>$<hash>`). The iteration count lives in the PHC string, so existing hashes keep verifying if the constant is later bumped. Signup is gated by the `INVITE_EMAILS` allowlist — open signup is off.
 
-Local dev seed creates fixture user `dev@local` with password `tackdev123` (see `seed.sql`); sign in with those to see the seeded board. Real signup requires an email in `INVITE_EMAILS`.
+Local dev seed creates fixture user `dev@local` with password `tackdev123` (see `seed.sql`); sign in with those to see the seeded board. Real signup requires an email in `INVITE_EMAILS`, a board invite token (`/i/:token`), or a platform invite token (`/join/:token`).
 
 ## Cron triggers
 

@@ -46,17 +46,24 @@ async function authFetch<T>(
 // invite token during signup, so the caller can jump straight to that board.
 export type SignupResponse = User & { invitedBoardId?: string };
 
+export type SignupInvite =
+  | { kind: 'board'; token: string }
+  | { kind: 'platform'; token: string };
+
 export function signup(
   email: string,
   password: string,
-  inviteToken?: string,
+  invite?: SignupInvite,
 ): Promise<SignupResponse> {
   return authFetch<SignupResponse>('/signup', {
     method: 'POST',
     body: {
       email,
       password,
-      ...(inviteToken !== undefined ? { inviteToken } : {}),
+      ...(invite?.kind === 'board' ? { inviteToken: invite.token } : {}),
+      ...(invite?.kind === 'platform'
+        ? { platformInviteToken: invite.token }
+        : {}),
     },
   });
 }

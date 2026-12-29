@@ -64,6 +64,11 @@ authRoutes.post('/signup', async (c) => {
   }
 
   const allowlist = parseAllowlist(c.env.INVITE_EMAILS);
+  const invite = parsed.data.inviteToken
+    ? ({ kind: 'board', token: parsed.data.inviteToken } as const)
+    : parsed.data.platformInviteToken
+      ? ({ kind: 'platform', token: parsed.data.platformInviteToken } as const)
+      : undefined;
 
   try {
     const authOutcome = await withTransaction(
@@ -72,7 +77,7 @@ authRoutes.post('/signup', async (c) => {
       AUTH_SCOPE,
       (tx) =>
         signup(tx, parsed.data.email, parsed.data.password, allowlist, {
-          inviteToken: parsed.data.inviteToken,
+          invite,
         }),
     );
     setSessionCookie(c, authOutcome.sessionId, c.env.ENVIRONMENT);

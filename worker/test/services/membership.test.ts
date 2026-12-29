@@ -483,7 +483,7 @@ describe('invite token bypasses INVITE_EMAILS allowlist at signup', () => {
       { userId: '__auth__' },
       (tx) =>
         signup(tx, 'diana@example.com', 'a-strong-password', empty, {
-          inviteToken: token,
+          invite: { kind: 'board', token },
         }),
     );
     expect(outcome.user.email).toBe('diana@example.com');
@@ -525,7 +525,7 @@ describe('invite token bypasses INVITE_EMAILS allowlist at signup', () => {
           'frank@example.com',
           'a-strong-password',
           new Set<string>(),
-          { inviteToken: token },
+          { invite: { kind: 'board', token } },
         ),
       ),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });

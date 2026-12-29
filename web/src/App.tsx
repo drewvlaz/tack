@@ -4,44 +4,66 @@ import AuthGate from './components/auth/AuthGate';
 import Canvas from './components/Canvas/Canvas';
 import ImportScreen from './components/Import/ImportScreen';
 import InviteScreen from './components/Invite/InviteScreen';
+import JoinScreen from './components/Invite/JoinScreen';
 import Toaster from './components/Toaster';
 
-// Simple path-based route. Two non-default paths:
-//   - `/i/{token}`   invite acceptance (logged-in shortcut + signup-with-token)
-//   - `/import`      bookmarklet drop-zone (postMessage receiver)
-// After both finish their job we replaceState to '/' and the main app
-// mounts. No router library yet — three paths is the whole surface.
-function parseInviteToken(): string | null {
-  const m = window.location.pathname.match(/^\/i\/(.+?)\/?$/);
-  return m ? decodeURIComponent(m[1]) : null;
+type Route =
+  | { kind: 'board-invite'; token: string }
+  | { kind: 'platform-invite'; token: string }
+  | { kind: 'import' }
+  | { kind: 'app' };
+
+function decodeToken(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
 }
 
-function isImportPath(): boolean {
-  return /^\/import\/?$/.test(window.location.pathname);
+function parseRoute(pathname: string): Route {
+  const boardMatch = pathname.match(/^\/i\/(.+?)\/?$/);
+  if (boardMatch) {
+    const token = decodeToken(boardMatch[1]);
+    if (token) {
+      return { kind: 'board-invite', token };
+    }
+  }
+
+  const joinMatch = pathname.match(/^\/join\/(.+?)\/?$/);
+  if (joinMatch) {
+    const token = decodeToken(joinMatch[1]);
+    if (token) {
+      return { kind: 'platform-invite', token };
+    }
+  }
+
+  if (/^\/import\/?$/.test(pathname)) {
+    return { kind: 'import' };
+  }
+
+  return { kind: 'app' };
 }
 
 export default function App() {
-  const [inviteToken, setInviteToken] = useState<string | null>(() =>
-    parseInviteToken(),
+  const [route, setRoute] = useState<Route>(() =>
+    parseRoute(window.location.pathname),
   );
-  const [importMode] = useState<boolean>(() => isImportPath());
 
-  if (inviteToken) {
-    return (
-      <InviteScreen
-        token={inviteToken}
-        onAccepted={() => {
-          window.history.replaceState(null, '', '/');
-          setInviteToken(null);
-        }}
-      />
-    );
+  function exitToApp() {
+    window.history.replaceState(null, '', '/');
+    setRoute({ kind: 'app' });
   }
 
-  if (importMode) {
-    // Import flow needs auth (parseFromHtml + addItem are protectedProcedure)
-    // but stays on /import after sign-in so the bookmarklet's postMessage
-    // handshake still works.
+  if (route.kind === 'board-invite') {
+    return <InviteScreen token={route.token} onAccepted={exitToApp} />;
+  }
+
+  if (route.kind === 'platform-invite') {
+    return <JoinScreen token={route.token} onDone={exitToApp} />;
+  }
+
+  if (route.kind === 'import') {
     return (
       <AuthGate>
         <ImportScreen />

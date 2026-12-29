@@ -106,6 +106,13 @@
       "when": 1796700127626,
       "tag": "0014_item_overrides_and_image_rotation",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798558987373,
+      "tag": "0015_platform_invites",
+      "breakpoints": true
     }
   ]
 }

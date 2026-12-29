@@ -5,6 +5,7 @@ import { boardItemTags } from './boardItemTags';
 import { boardItems } from './boardItems';
 import { boardMembers } from './boardMembers';
 import { boards } from './boards';
+import { platformInvites } from './platformInvites';
 import { sessions } from './sessions';
 import { users } from './users';
 
@@ -53,6 +54,20 @@ export const boardInvitesRelations = relations(boardInvites, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+export const platformInvitesRelations = relations(
+  platformInvites,
+  ({ one }) => ({
+    creator: one(users, {
+      fields: [platformInvites.createdBy],
+      references: [users.id],
+    }),
+    redeemer: one(users, {
+      fields: [platformInvites.redeemedBy],
+      references: [users.id],
+    }),
+  }),
+);
 
 export const boardItemsRelations = relations(boardItems, ({ one, many }) => ({
   board: one(boards, { fields: [boardItems.boardId], references: [boards.id] }),

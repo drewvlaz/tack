@@ -1,10 +1,15 @@
 import { TRPCError } from '@trpc/server';
 import { and, asc, eq, isNull } from 'drizzle-orm';
+import type { Db } from '../db/client';
 import * as schema from '../db/schema';
 import { BOARD_ROLES, P, roleHas, type BoardRole } from '../db/schema';
 import type { ServiceCtx, Tx } from '../db/tx';
-import { b64uEncode } from '../lib/b64url';
 import { genId } from '../lib/id';
+import {
+  genInviteToken,
+  hashInviteToken,
+  INVITE_TTL_SECONDS,
+} from '../lib/inviteToken';
 import { nowSec } from '../lib/time';
 import type { InviteRole } from '../schemas/board';
 
@@ -13,9 +18,6 @@ import type { InviteRole } from '../schemas/board';
 // pattern (their access rules are role-based and route-specific), so wiring
 // them through the auto-scoped repo machinery would just hide the explicit
 // permission checks that already live here.
-
-const INVITE_TOKEN_BYTES = 32;
-const INVITE_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export type MemberView = {
   userId: string;
@@ -30,26 +32,6 @@ function readStoredRole(stored: string): BoardRole {
   return (BOARD_ROLES as readonly string[]).includes(stored)
     ? (stored as BoardRole)
     : 'viewer';
-}
-
-// Raw form is only ever surfaced to the inviter through the share URL —
-// the DB stores the hash (see hashInviteToken below).
-function genToken(): string {
-  return b64uEncode(crypto.getRandomValues(new Uint8Array(INVITE_TOKEN_BYTES)));
-}
-
-// SHA-256 hex of the raw token. Used both at issuance (to derive the value
-// we store) and at redemption (to look up by). The raw input is 32 random
-// bytes — a single SHA-256 round is plenty; no salt or KDF stretching.
-// Hex (not base64) for easy eyeballing in db:studio.
-async function hashInviteToken(rawToken: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(rawToken),
-  );
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
 }
 
 // ---------- reads ----------
@@ -123,7 +105,7 @@ export async function createInvite(
   await tx.boards.require(boardId, P.BoardManage);
 
   const now = nowSec();
-  const token = genToken();
+  const token = genInviteToken();
   const tokenHash = await hashInviteToken(token);
   const expiresAt = now + INVITE_TTL_SECONDS;
   tx.stage(
@@ -147,20 +129,23 @@ export async function createInvite(
 // acceptInvite) navigate the user to the board immediately.
 export type InviteRedemption = { boardId: string };
 
-// Redeem a token: validate it, create the membership, mark the invite
-// redeemed. Used by both the signup flow (atomic with user creation) and the
-// post-login acceptInvite flow. Throws BAD_REQUEST for any failure mode
-// the caller could surface as "this link doesn't work".
-export async function redeemInvite(
-  tx: Tx,
+export type RedeemableBoardInvite = {
+  id: string;
+  boardId: string;
+  createdBy: string;
+  role: string;
+};
+
+export async function findRedeemableBoardInvite(
+  db: Db,
   token: string,
-  userId: string,
-): Promise<InviteRedemption> {
-  // The DB only knows the hash. Hash the presented raw token and look it
-  // up — same one-pass SHA-256 used at issuance, so the digests match.
+): Promise<RedeemableBoardInvite> {
   const tokenHash = await hashInviteToken(token);
-  const invite = await tx.db.query.boardInvites.findFirst({
-    where: eq(schema.boardInvites.tokenHash, tokenHash),
+  const invite = await db.query.boardInvites.findFirst({
+    where: and(
+      eq(schema.boardInvites.tokenHash, tokenHash),
+      isNull(schema.boardInvites.deletedAt),
+    ),
   });
   if (!invite) {
     throw new TRPCError({
@@ -174,14 +159,28 @@ export async function redeemInvite(
       message: 'Invite link has already been used.',
     });
   }
-  const now = nowSec();
-  if (invite.expiresAt < now) {
+  if (invite.expiresAt < nowSec()) {
     throw new TRPCError({
       code: 'BAD_REQUEST',
       message: 'Invite link has expired.',
     });
   }
+  return {
+    id: invite.id,
+    boardId: invite.boardId,
+    createdBy: invite.createdBy,
+    role: invite.role,
+  };
+}
 
+// D1 batches don't hold read locks across the read-then-stage window; the
+// `redeemedAt IS NULL` guard preserves first-redeemer attribution on races.
+export async function stageRedeemBoardInvite(
+  tx: Tx,
+  invite: RedeemableBoardInvite,
+  userId: string,
+): Promise<InviteRedemption> {
+  const now = nowSec();
   // boardInvites.boardId is FK-cascaded, so the board necessarily exists
   // here. Resolve the redeemer's current role on the board.
   const inviteRole = readStoredRole(invite.role) as BoardRole; // 'editor' | 'viewer'
@@ -213,7 +212,12 @@ export async function redeemInvite(
       tx.db
         .update(schema.boardInvites)
         .set({ redeemedAt: now, redeemedBy: userId, updatedAt: now })
-        .where(eq(schema.boardInvites.id, invite.id)),
+        .where(
+          and(
+            eq(schema.boardInvites.id, invite.id),
+            isNull(schema.boardInvites.redeemedAt),
+          ),
+        ),
     );
     return { boardId: invite.boardId };
   }
@@ -258,7 +262,12 @@ export async function redeemInvite(
     tx.db
       .update(schema.boardInvites)
       .set({ redeemedAt: now, redeemedBy: userId, updatedAt: now })
-      .where(eq(schema.boardInvites.id, invite.id)),
+      .where(
+        and(
+          eq(schema.boardInvites.id, invite.id),
+          isNull(schema.boardInvites.redeemedAt),
+        ),
+      ),
   );
 
   return { boardId: invite.boardId };
@@ -272,13 +281,12 @@ function shouldPromote(current: BoardRole, invite: BoardRole): boolean {
   return roleHas(invite, P.BoardEdit) && !roleHas(current, P.BoardEdit);
 }
 
-// Public wrapper for redeemInvite — used by the tRPC acceptInvite procedure.
-// The signup flow calls redeemInvite directly with a freshly-created userId.
 export async function acceptInvite(
   tx: Tx,
   token: string,
 ): Promise<InviteRedemption> {
-  return redeemInvite(tx, token, tx.scope.userId);
+  const invite = await findRedeemableBoardInvite(tx.db, token);
+  return stageRedeemBoardInvite(tx, invite, tx.scope.userId);
 }
 
 // ---------- membership management ----------

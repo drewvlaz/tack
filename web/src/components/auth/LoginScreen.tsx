@@ -1,10 +1,9 @@
-import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { AuthFetchError } from '../../api/auth';
 import { useLogin } from '../../hooks/server/useLogin';
 import { useSignup } from '../../hooks/server/useSignup';
 import Button from '../shared/Button';
-import IconButton from '../shared/IconButton';
+import PasswordField from '../shared/PasswordField';
 import TextField from '../shared/TextField';
 
 type Mode = 'login' | 'signup';
@@ -13,7 +12,6 @@ export default function LoginScreen() {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const login = useLogin();
   const signup = useSignup();
   const active = mode === 'login' ? login : signup;
@@ -49,7 +47,7 @@ export default function LoginScreen() {
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={`flex-1 rounded px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+              className={`focus-visible:ring-focus flex-1 rounded px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 ${
                 mode === m
                   ? 'bg-surface-muted text-fg'
                   : 'text-fg-muted hover:text-fg'
@@ -70,31 +68,15 @@ export default function LoginScreen() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <TextField
-            label="Password"
-            name="password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          <PasswordField
+            autoComplete={
+              mode === 'login' ? 'current-password' : 'new-password'
+            }
             required
             minLength={mode === 'signup' ? 8 : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={errorMessage}
-            trailing={
-              <IconButton
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-              >
-                {showPassword ? (
-                  <EyeOff size={14} strokeWidth={1.6} aria-hidden />
-                ) : (
-                  <Eye size={14} strokeWidth={1.6} aria-hidden />
-                )}
-              </IconButton>
-            }
           />
 
           <Button type="submit" block loading={active.isPending}>
@@ -122,4 +104,3 @@ export default function LoginScreen() {
     </div>
   );
 }
-

@@ -10,7 +10,15 @@ import {
   verifyPassword,
 } from '../lib/passwordHash';
 import { nowSec } from '../lib/time';
-import { redeemInvite } from './boardMembers';
+import {
+  findRedeemableBoardInvite,
+  stageRedeemBoardInvite,
+  type RedeemableBoardInvite,
+} from './boardMembers';
+import {
+  findRedeemablePlatformInvite,
+  stageRedeemPlatformInvite,
+} from './platformInvites';
 
 const SESSION_ID_BYTES = 32;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -115,8 +123,12 @@ function validatePassword(password: string): void {
 
 export type AuthOutcome = { user: PublicUser; sessionId: string };
 
+export type SignupInvite =
+  | { kind: 'board'; token: string }
+  | { kind: 'platform'; token: string };
+
 export type SignupOptions = {
-  inviteToken?: string;
+  invite?: SignupInvite;
 };
 
 export async function signup(
@@ -130,13 +142,19 @@ export async function signup(
   validateEmail(email);
   validatePassword(password);
 
-  // A valid invite token bypasses the global INVITE_EMAILS allowlist: it's
-  // a stronger signal (someone explicitly invited you to a specific board)
-  // and the whole point of invites is that the inviter shouldn't also need
-  // to be a deployment admin. The token is validated below inside the same
-  // Tx so a forged token can't bypass the allowlist.
-  const hasInvite = options.inviteToken !== undefined;
-  if (!hasInvite && !allowlist.has(email)) {
+  // Validate authorization before checking `users` or running PBKDF2 so bogus
+  // tokens cannot enumerate registered emails or trigger password hashing.
+  let boardInvite: RedeemableBoardInvite | null = null;
+  let platformInviteId: string | null = null;
+  if (options.invite?.kind === 'board') {
+    boardInvite = await findRedeemableBoardInvite(tx.db, options.invite.token);
+  } else if (options.invite?.kind === 'platform') {
+    const found = await findRedeemablePlatformInvite(
+      tx.db,
+      options.invite.token,
+    );
+    platformInviteId = found.id;
+  } else if (!allowlist.has(email)) {
     throw new AuthError(
       'not_allowlisted',
       'This email is not invited to sign up.',
@@ -164,12 +182,14 @@ export async function signup(
     }),
   );
 
-  // Redeem the invite atomically with user creation: same Tx, same batch.
-  // If the token turns out to be invalid the whole signup unwinds.
+  // Stage redemption after inserting the user so FK references to users.id
+  // succeed within the same D1 batch.
   let invitedBoardId: string | undefined;
-  if (options.inviteToken !== undefined) {
-    const redemption = await redeemInvite(tx, options.inviteToken, userId);
+  if (boardInvite) {
+    const redemption = await stageRedeemBoardInvite(tx, boardInvite, userId);
     invitedBoardId = redemption.boardId;
+  } else if (platformInviteId) {
+    stageRedeemPlatformInvite(tx, platformInviteId, userId, now);
   }
 
   const sessionId = createSession(tx, userId);

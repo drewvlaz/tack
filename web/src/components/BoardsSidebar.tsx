@@ -1,6 +1,6 @@
 import { format, formatDistanceToNow } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut, Menu, Pencil, Plus, X } from 'lucide-react';
+import { LogOut, Menu, Pencil, Plus, UserPlus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spring } from '../config';
 import { useBoards } from '../hooks/server/useBoards';
@@ -13,6 +13,7 @@ import { useRenameBoard } from '../hooks/server/useRenameBoard';
 import type { Board } from '../lib/trpc';
 import { useBoardsStore } from '../store/boards';
 import { useRailsStore } from '../store/rails';
+import PlatformInviteModal from './Invite/PlatformInviteModal';
 import ConfirmDialog from './shared/ConfirmDialog';
 import IconButton from './shared/IconButton';
 import Rail from './shared/Rail';
@@ -37,6 +38,7 @@ export default function BoardsSidebar() {
   const toggleLeftCollapsed = useRailsStore((s) => s.toggleLeftCollapsed);
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{
     id: string;
     name: string;
@@ -247,18 +249,30 @@ export default function BoardsSidebar() {
       </div>
 
       {me && (
-        <footer className="border-border/60 flex shrink-0 items-center justify-between gap-2 border-t px-5 py-3">
-          <span className="text-fg-muted truncate text-xs" title={me.email}>
-            {me.email}
-          </span>
-          <button
-            onClick={() => logout.mutate()}
-            disabled={logout.isPending}
-            className="text-fg-subtle hover:text-fg text-[11px] uppercase tracking-wider disabled:opacity-50"
-          >
-            {logout.isPending ? 'Signing out…' : 'Sign out'}
-          </button>
-        </footer>
+        <div className="border-border/60 shrink-0 border-t">
+          <div className="px-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="text-fg-muted hover:bg-surface-muted/60 hover:text-fg focus-visible:ring-focus flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors outline-none focus-visible:ring-2"
+            >
+              <UserPlus size={13} strokeWidth={1.6} aria-hidden />
+              <span>Invite to Tack</span>
+            </button>
+          </div>
+          <footer className="flex items-center justify-between gap-2 px-5 py-3">
+            <span className="text-fg-muted truncate text-xs" title={me.email}>
+              {me.email}
+            </span>
+            <button
+              onClick={() => logout.mutate()}
+              disabled={logout.isPending}
+              className="text-fg-subtle hover:text-fg focus-visible:ring-focus rounded text-[11px] uppercase tracking-wider outline-none focus-visible:ring-2 disabled:opacity-50"
+            >
+              {logout.isPending ? 'Signing out…' : 'Sign out'}
+            </button>
+          </footer>
+        </div>
       )}
 
       <ConfirmDialog
@@ -291,6 +305,11 @@ export default function BoardsSidebar() {
         onConfirm={confirmLeave}
       />
       </Rail>
+
+      <PlatformInviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+      />
     </>
   );
 }

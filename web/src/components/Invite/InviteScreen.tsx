@@ -1,4 +1,3 @@
-import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AuthFetchError } from '../../api/auth';
 import { useAcceptInvite } from '../../hooks/server/useAcceptInvite';
@@ -7,8 +6,9 @@ import { useMe } from '../../hooks/server/useMe';
 import { useSignup } from '../../hooks/server/useSignup';
 import { useBoardsStore } from '../../store/boards';
 import Button from '../shared/Button';
-import IconButton from '../shared/IconButton';
+import PasswordField from '../shared/PasswordField';
 import TextField from '../shared/TextField';
+import InviteCard from './InviteCard';
 
 type Mode = 'login' | 'signup';
 
@@ -75,7 +75,7 @@ export default function InviteScreen({
 
   if (me) {
     return (
-      <Card title="Joining board…" subtitle={`Signed in as ${me.email}`}>
+      <InviteCard title="Joining board…" subtitle={`Signed in as ${me.email}`}>
         {accept.error ? (
           <div className="space-y-3">
             <p className="text-danger text-xs">
@@ -101,7 +101,7 @@ export default function InviteScreen({
         ) : (
           <p className="text-fg-muted text-xs">Hang tight…</p>
         )}
-      </Card>
+      </InviteCard>
     );
   }
 
@@ -113,11 +113,6 @@ export default function InviteScreen({
       onSignupAccepted={(boardId) => {
         setActiveBoardId(boardId);
         onAccepted(boardId);
-      }}
-      onLoginAccepted={() => {
-        // Once the cookie is set we re-render and the logged-in branch above
-        // takes over (it calls accept.mutate). Force the useMe query to
-        // refetch so we don't wait on staleTime.
       }}
     />
   );
@@ -133,25 +128,24 @@ function LoggedOutInvite({
   login: ReturnType<typeof useLogin>;
   signup: ReturnType<typeof useSignup>;
   onSignupAccepted: (boardId: string) => void;
-  onLoginAccepted: () => void;
 }) {
   const [mode, setMode] = useState<Mode>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   const active = mode === 'login' ? login : signup;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (mode === 'login') {
-      // Pure login; the parent's logged-in effect will fire acceptInvite.
       login.mutate({ email: email.trim(), password });
     } else {
-      // Signup-with-token: server bypasses INVITE_EMAILS and creates the
-      // membership atomically. Response carries invitedBoardId.
       signup.mutate(
-        { email: email.trim(), password, inviteToken: token },
+        {
+          email: email.trim(),
+          password,
+          invite: { kind: 'board', token },
+        },
         {
           onSuccess: (res) => {
             if (res.invitedBoardId) {
@@ -171,7 +165,7 @@ function LoggedOutInvite({
         : null;
 
   return (
-    <Card
+    <InviteCard
       title="You've been invited"
       subtitle="Sign in or create an account to join the board."
     >
@@ -208,31 +202,13 @@ function LoggedOutInvite({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <TextField
-          label="Password"
-          name="password"
-          type={showPassword ? 'text' : 'password'}
+        <PasswordField
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
           required
           minLength={mode === 'signup' ? 8 : undefined}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errorMessage}
-          trailing={
-            <IconButton
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowPassword((s) => !s)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              aria-pressed={showPassword}
-            >
-              {showPassword ? (
-                <EyeOff size={14} strokeWidth={1.6} aria-hidden />
-              ) : (
-                <Eye size={14} strokeWidth={1.6} aria-hidden />
-              )}
-            </IconButton>
-          }
         />
 
         <Button type="submit" block loading={active.isPending}>
@@ -245,29 +221,6 @@ function LoggedOutInvite({
               : 'Create account & join'}
         </Button>
       </form>
-    </Card>
-  );
-}
-
-function Card({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="bg-surface flex h-screen w-screen items-center justify-center">
-      <div className="w-full max-w-sm px-8">
-        <p className="text-fg-subtle mb-8 text-center text-[11px] font-medium tracking-[0.18em] uppercase">
-          Tack
-        </p>
-        <h1 className="text-fg mb-1 text-base font-medium">{title}</h1>
-        {subtitle && <p className="text-fg-muted mb-6 text-xs">{subtitle}</p>}
-        {children}
-      </div>
-    </div>
+    </InviteCard>
   );
 }

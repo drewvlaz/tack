@@ -5,6 +5,7 @@ export * from './boardItems';
 export * from './boardItemTags';
 export * from './boardMembers';
 export * from './boards';
+export * from './platformInvites';
 export * from './relations';
 export * from './sessions';
 export * from './users';

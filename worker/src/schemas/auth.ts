@@ -11,6 +11,9 @@ export const CredentialsBody = z.object({
 // 32 base64url chars, but allow some headroom for future format changes.
 export const SignupBody = CredentialsBody.extend({
   inviteToken: z.string().min(1).max(256).optional(),
+  platformInviteToken: z.string().min(1).max(256).optional(),
+}).refine((data) => !(data.inviteToken && data.platformInviteToken), {
+  message: 'Provide at most one invite token.',
 });
 
 export type CredentialsInput = z.infer<typeof CredentialsBody>;

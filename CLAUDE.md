@@ -205,7 +205,8 @@ Defined in `worker/src/db/schema/`. Tables:
 - `board_item_images` — N images per placement, ordered by `display_order`, with per-image `rotation` (0/90/180/270°). `r2_key` points into R2.
 - `board_item_tags` — `(board_item_id, name)` composite PK, free-form lowercased strings. No tag entity — a tag exists iff a row references its name. Access flows transitively through the placement's board.
 - `users`, `sessions` — auth.
-- `board_members`, `board_invites` — collab membership + invites.
+- `board_members`, `board_invites` — collab membership + board invites.
+- `platform_invites` — single-use, 7-day hashed tokens letting any signed-in user invite someone to create a Tack account without joining a board (`/join/:token`).
 
 Generate migrations: `pnpm db:generate --name <description>`. Apply locally: `pnpm db:migrate:local`. Apply to staging/prod: `pnpm db:migrate:staging` / `pnpm db:migrate:production`. All work from root or `worker/`.
 
