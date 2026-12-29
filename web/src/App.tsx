@@ -6,6 +6,7 @@ import ImportScreen from './components/Import/ImportScreen';
 import InviteScreen from './components/Invite/InviteScreen';
 import JoinScreen from './components/Invite/JoinScreen';
 import Toaster from './components/Toaster';
+import OnboardingTour from './components/Tutorial/OnboardingTour';
 
 type Route =
   | { kind: 'board-invite'; token: string }
@@ -77,6 +78,7 @@ export default function App() {
         <Canvas />
         <AppUI />
         <Toaster />
+        <OnboardingTour />
       </div>
     </AuthGate>
   );

@@ -1,5 +1,6 @@
 import { AnimatePresence } from 'framer-motion';
 import {
+  HelpCircle,
   Link2,
   Lock,
   Moon,
@@ -21,6 +22,7 @@ import { useBoardsStore } from '../store/boards';
 import { useCanvasActionsStore } from '../store/canvasActions';
 import { useSelectionStore } from '../store/selection';
 import { useThemeStore } from '../store/theme';
+import { useTutorialStore } from '../store/tutorial';
 import BoardsSidebar from './BoardsSidebar';
 import MembersPanel from './BoardSettings/MembersPanel';
 import ConfirmDialog from './shared/ConfirmDialog';
@@ -58,6 +60,7 @@ export default function AppUI() {
   const canEdit = can(role, P.BoardEdit);
   const spawnText = useCanvasActionsStore((s) => s.spawnText);
   const openAddUrl = useCanvasActionsStore((s) => s.openAddUrl);
+  const openTour = useTutorialStore((s) => s.openTour);
 
   const selectionCount = selectionIds.size;
   const isMulti = selectionCount > 1;
@@ -167,6 +170,14 @@ export default function AppUI() {
           ) : (
             <Moon size={14} strokeWidth={1.6} aria-hidden />
           )}
+        </IconButton>
+        <IconButton
+          variant="raised"
+          onClick={openTour}
+          aria-label="Guide and shortcuts"
+          title="Guide & shortcuts (?)"
+        >
+          <HelpCircle size={14} strokeWidth={1.6} aria-hidden />
         </IconButton>
       </div>
 
