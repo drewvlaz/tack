@@ -50,22 +50,22 @@ Frontend talks to the worker via tRPC at `${VITE_API_URL ?? 'http://localhost:87
 
 ## Tech stack
 
-| Layer         | Choice                                                                                             |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| Frontend      | React 19 + Vite + TypeScript                                                                       |
-| Styling       | Tailwind CSS v4 (no config file, `@tailwindcss/vite` plugin, `@import "tailwindcss"` in CSS)       |
-| Animation     | Framer Motion (springs, `layoutId` for expand-to-focus)                                            |
-| Gesture       | `@use-gesture/react`                                                                               |
-| Client state  | Zustand (interaction only — e.g. `useSelectionStore` (ids/primaryId))                              |
-| Server state  | TanStack Query v5                                                                                  |
-| API client    | tRPC client (`@trpc/client`) — end-to-end typed via shared `AppRouter` import                      |
-| Backend       | Hono on Cloudflare Workers                                                                         |
-| API surface   | tRPC (`@trpc/server`) for everything except image streaming                                        |
-| DB            | Cloudflare D1 (SQLite) + Drizzle ORM                                                               |
-| Image storage | Cloudflare R2                                                                                      |
-| AI            | Anthropic Claude Haiku `claude-haiku-4-5-20251001` (direct `fetch` to `api.anthropic.com`, no SDK) |
-| Validation    | Zod 4                                                                                              |
-| IDs           | `nanoid`                                                                                           |
+| Layer         | Choice                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| Frontend      | React 19 + Vite + TypeScript                                                                 |
+| Styling       | Tailwind CSS v4 (no config file, `@tailwindcss/vite` plugin, `@import "tailwindcss"` in CSS) |
+| Animation     | Framer Motion (springs, `layoutId` for expand-to-focus)                                      |
+| Gesture       | `@use-gesture/react`                                                                         |
+| Client state  | Zustand (interaction only — e.g. `useSelectionStore` (ids/primaryId))                        |
+| Server state  | TanStack Query v5                                                                            |
+| API client    | tRPC client (`@trpc/client`) — end-to-end typed via shared `AppRouter` import                |
+| Backend       | Hono on Cloudflare Workers                                                                   |
+| API surface   | tRPC (`@trpc/server`) for everything except image streaming                                  |
+| DB            | Cloudflare D1 (SQLite) + Drizzle ORM                                                         |
+| Image storage | Cloudflare R2                                                                                |
+| AI            | Anthropic Claude Haiku `claude-haiku-5-5` (direct `fetch` to `api.anthropic.com`, no SDK)    |
+| Validation    | Zod 4                                                                                        |
+| IDs           | `nanoid`                                                                                     |
 
 ## Conventions
 

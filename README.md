@@ -12,19 +12,19 @@ Interaction feel is treated as a first-class goal, not polish. Optimistic UI eve
 
 ## Stack
 
-| Layer         | Choice                                                                      |
-| ------------- | --------------------------------------------------------------------------- |
-| Frontend      | React 19, Vite, TypeScript                                                  |
-| Styling       | Tailwind v4 (`@tailwindcss/vite`, no config file)                           |
-| Animation     | Framer Motion (springs, `layoutId` for expand-to-focus)                     |
-| Gesture       | `@use-gesture/react`                                                        |
-| Client state  | Zustand (interaction only — multi-select ids/primaryId, z-indices)          |
-| Server state  | TanStack Query v5                                                           |
-| API           | tRPC over Hono on Cloudflare Workers                                        |
-| DB            | Cloudflare D1 (SQLite) + Drizzle ORM                                        |
-| Image storage | Cloudflare R2, streamed via `GET /api/images/*` (not tRPC)                  |
-| AI            | Anthropic Claude Haiku `claude-haiku-4-5-20251001` (direct `fetch`, no SDK) |
-| Validation    | Zod 4                                                                       |
+| Layer         | Choice                                                             |
+| ------------- | ------------------------------------------------------------------ |
+| Frontend      | React 19, Vite, TypeScript                                         |
+| Styling       | Tailwind v4 (`@tailwindcss/vite`, no config file)                  |
+| Animation     | Framer Motion (springs, `layoutId` for expand-to-focus)            |
+| Gesture       | `@use-gesture/react`                                               |
+| Client state  | Zustand (interaction only — multi-select ids/primaryId, z-indices) |
+| Server state  | TanStack Query v5                                                  |
+| API           | tRPC over Hono on Cloudflare Workers                               |
+| DB            | Cloudflare D1 (SQLite) + Drizzle ORM                               |
+| Image storage | Cloudflare R2, streamed via `GET /api/images/*` (not tRPC)         |
+| AI            | Anthropic Claude Haiku `claude-haiku-5-5` (direct `fetch`, no SDK) |
+| Validation    | Zod 4                                                              |
 
 ## Layout
 

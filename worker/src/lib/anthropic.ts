@@ -1,8 +1,16 @@
 import { log } from './log';
 
-type ClaudeResponse = { content: Array<{ text: string }> };
+type ClaudeContentBlock =
+  | { type: 'text'; text: string }
+  | { type: string; text?: string };
 
-const DEFAULT_MAX_TOKENS = 1024;
+type ClaudeResponse = {
+  content: ClaudeContentBlock[];
+  stop_reason?: string;
+};
+
+// Includes headroom for adaptive thinking tokens, which count toward max_tokens.
+const DEFAULT_MAX_TOKENS = 8192;
 const ANTHROPIC_VERSION = '2023-06-01';
 
 // Retry on transient upstream failures only — 5xx and 429. 4xx (bad key,
@@ -62,9 +70,18 @@ export async function callClaude(
 
     if (res.ok) {
       const data = await res.json<ClaudeResponse>();
-      const text = data.content[0]?.text;
+      if (data.stop_reason === 'refusal') {
+        throw new Error('Claude refused request');
+      }
+      const text = data.content.find(
+        (block): block is { type: 'text'; text: string } =>
+          block.type === 'text' && typeof block.text === 'string',
+      )?.text;
       if (!text) {
-        throw new Error('Claude returned empty content');
+        const suffix = data.stop_reason
+          ? ` (stop_reason: ${data.stop_reason})`
+          : '';
+        throw new Error(`Claude returned empty content${suffix}`);
       }
       return text;
     }

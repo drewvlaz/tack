@@ -207,7 +207,7 @@ IDs: use `genId()` from `lib/id.ts` (nanoid).
 
 **Bookmarklet path** (`parseProductFromHtml` → `parseHtmlMeta`). When the live URL is bot-blocked beyond what Wayback can rescue, the user clicks a "Save to Tack" bookmarklet on the product page; the frontend POSTs the rendered DOM + URL to the `parseFromHtml` tRPC procedure, which runs the same extract → Claude → image-store pipeline minus the network fetch. The user's browser already passed whatever challenge the site mounted, so the harvested HTML is post-render (every JSON-LD blob, every `srcset` the page would show). Same rate-limit and same Claude budget as `parseUrl`. See `web/CLAUDE.md` → "Bookmarklet drop-zone" for the frontend half.
 
-Claude returns JSON only — the system prompt lives in `services/parser/claude.ts`; the HTTP call is `lib/anthropic.ts:callClaude` (auto-retries 429/5xx with backoff, three attempts). The model ID is pinned: `claude-haiku-4-5-20251001`. Bump intentionally.
+Claude returns JSON only — the system prompt lives in `services/parser/claude.ts`; the HTTP call is `lib/anthropic.ts:callClaude` (auto-retries 429/5xx with backoff, three attempts). The model ID is pinned: `claude-haiku-5-5`. Bump intentionally.
 
 If Claude fails after retries, we swallow it and return the deterministic extraction. The user gets a partial card with a `claude_failed` warning rather than a hard failure.
 
