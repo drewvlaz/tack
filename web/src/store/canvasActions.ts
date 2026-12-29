@@ -9,9 +9,13 @@ import { create } from 'zustand';
 type CanvasActionsStore = {
   spawnText: (() => void) | null;
   setSpawnText: (fn: (() => void) | null) => void;
+  openAddUrl: (() => void) | null;
+  setOpenAddUrl: (fn: (() => void) | null) => void;
 };
 
 export const useCanvasActionsStore = create<CanvasActionsStore>((set) => ({
   spawnText: null,
   setSpawnText: (fn) => set({ spawnText: fn }),
+  openAddUrl: null,
+  setOpenAddUrl: (fn) => set({ openAddUrl: fn }),
 }));

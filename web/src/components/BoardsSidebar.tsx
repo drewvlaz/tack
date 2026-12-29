@@ -4,7 +4,7 @@ import { LogOut, Menu, Pencil, Plus, UserPlus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spring } from '../config';
 import { useBoards } from '../hooks/server/useBoards';
-import { useCreateBoard } from '../hooks/server/useCreateBoard';
+import { isPendingBoard, useCreateBoard } from '../hooks/server/useCreateBoard';
 import { useDeleteBoard } from '../hooks/server/useDeleteBoard';
 import { useLeaveBoard } from '../hooks/server/useLeaveBoard';
 import { useLogout } from '../hooks/server/useLogout';
@@ -14,11 +14,10 @@ import type { Board } from '../lib/trpc';
 import { useBoardsStore } from '../store/boards';
 import { useRailsStore } from '../store/rails';
 import PlatformInviteModal from './Invite/PlatformInviteModal';
+import Button from './shared/Button';
 import ConfirmDialog from './shared/ConfirmDialog';
 import IconButton from './shared/IconButton';
 import Rail from './shared/Rail';
-
-const PENDING_PREFIX = '__pending__';
 
 export default function BoardsSidebar() {
   const { boards, isLoading: boardsLoading, error: boardsError } = useBoards();
@@ -149,6 +148,7 @@ export default function BoardsSidebar() {
       </AnimatePresence>
 
       <Rail
+        aria-label="Boards"
         side="left"
         width={leftWidth}
         onResize={setLeftWidth}
@@ -204,9 +204,20 @@ export default function BoardsSidebar() {
         )}
 
         {boards.length === 0 && draftName === null && !boardsError && (
-          <p className="text-fg-subtle px-3 py-6 text-center text-xs">
-            No boards yet — click + to create one.
-          </p>
+          <div className="px-2 py-4">
+            <p className="text-fg-muted mb-3 text-xs leading-relaxed">
+              Create a board to start adding products and notes.
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              block
+              leading={<Plus size={12} strokeWidth={1.75} aria-hidden />}
+              onClick={() => setDraftName('')}
+            >
+              Create board
+            </Button>
+          </div>
         )}
 
         {ownedBoards.length > 0 && (
@@ -353,7 +364,7 @@ function BoardGroup({
       </p>
       {boards.map((board) => {
         const isActive = board.id === activeBoardId;
-        const isPending = board.id.startsWith(PENDING_PREFIX);
+        const isPending = isPendingBoard(board.id);
         const isRenaming = renaming?.id === board.id;
         return (
           <div

@@ -16,7 +16,11 @@ export default function ZoomBar({
   const label = useTransform(zoomMV, (z) => `${Math.round(z * 100)}%`);
 
   return (
-    <div className="bg-surface-raised ring-border pointer-events-auto absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1.5 shadow-lg ring-1">
+    <div
+      role="group"
+      aria-label="Canvas zoom"
+      className="bg-surface-raised ring-border pointer-events-auto absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1.5 shadow-lg ring-1"
+    >
       <ZoomButton onClick={onZoomOut} aria-label="Zoom out">
         −
       </ZoomButton>

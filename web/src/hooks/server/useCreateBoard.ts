@@ -4,6 +4,12 @@ import type { Board } from '../../lib/trpc';
 import { useBoardsStore } from '../../store/boards';
 import { BOARDS_QUERY_KEY } from './useBoards';
 
+const PENDING_PREFIX = '__pending__';
+
+export function isPendingBoard(id: string): boolean {
+  return id.startsWith(PENDING_PREFIX);
+}
+
 export function useCreateBoard() {
   const queryClient = useQueryClient();
   const setActiveBoardId = useBoardsStore((s) => s.setActiveBoardId);
@@ -15,7 +21,7 @@ export function useCreateBoard() {
       await queryClient.cancelQueries({ queryKey: BOARDS_QUERY_KEY });
       const previous = queryClient.getQueryData<Board[]>(BOARDS_QUERY_KEY);
       const optimistic: Board = {
-        id: `__pending__${Date.now()}`,
+        id: `${PENDING_PREFIX}${Date.now()}`,
         name,
         createdAt: Math.floor(Date.now() / 1000),
         role: 'owner',

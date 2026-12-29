@@ -1,5 +1,14 @@
 import { AnimatePresence } from 'framer-motion';
-import { Lock, Moon, Share2, Sun, Trash2, Type, Users } from 'lucide-react';
+import {
+  Link2,
+  Lock,
+  Moon,
+  Share2,
+  Sun,
+  Trash2,
+  Type,
+  Users,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useBoardItems } from '../hooks/server/useBoardItems';
 import { useBoardRole, useBoards } from '../hooks/server/useBoards';
@@ -48,6 +57,7 @@ export default function AppUI() {
   const canManage = can(role, P.BoardManage);
   const canEdit = can(role, P.BoardEdit);
   const spawnText = useCanvasActionsStore((s) => s.spawnText);
+  const openAddUrl = useCanvasActionsStore((s) => s.openAddUrl);
 
   const selectionCount = selectionIds.size;
   const isMulti = selectionCount > 1;
@@ -79,7 +89,11 @@ export default function AppUI() {
     <div className="pointer-events-none absolute inset-0 z-10">
       <BoardsSidebar />
 
-      <div className="pointer-events-auto absolute top-4 right-4 flex items-center gap-2">
+      <div
+        role="toolbar"
+        aria-label="Board tools"
+        className="pointer-events-auto absolute top-4 right-4 flex items-center gap-2"
+      >
         {activeBoardId && role && role !== 'owner' && (
           <span
             className="bg-surface-raised ring-border text-fg-muted flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium tracking-wider uppercase shadow-md ring-1"
@@ -88,6 +102,34 @@ export default function AppUI() {
             <Lock size={10} strokeWidth={2} aria-hidden />
             {role}
           </span>
+        )}
+        {activeBoardId && canEdit && (openAddUrl || spawnText) && (
+          <div
+            role="group"
+            aria-label="Add items"
+            className="flex items-center gap-2"
+          >
+            {openAddUrl && (
+              <IconButton
+                variant="raised"
+                onClick={openAddUrl}
+                aria-label="Add product URL"
+                title="Add product URL (A)"
+              >
+                <Link2 size={13} strokeWidth={1.6} aria-hidden />
+              </IconButton>
+            )}
+            {spawnText && (
+              <IconButton
+                variant="raised"
+                onClick={spawnText}
+                aria-label="Add text"
+                title="Add text (T)"
+              >
+                <Type size={13} strokeWidth={1.6} aria-hidden />
+              </IconButton>
+            )}
+          </div>
         )}
         {activeBoardId && canManage && (
           <IconButton
@@ -107,16 +149,6 @@ export default function AppUI() {
             title="People with access"
           >
             <Users size={13} strokeWidth={1.6} aria-hidden />
-          </IconButton>
-        )}
-        {activeBoardId && canEdit && spawnText && (
-          <IconButton
-            variant="raised"
-            onClick={spawnText}
-            aria-label="Add text"
-            title="Add text (T)"
-          >
-            <Type size={13} strokeWidth={1.6} aria-hidden />
           </IconButton>
         )}
         {activeBoardId && (
